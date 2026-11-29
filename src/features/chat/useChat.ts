@@ -211,7 +211,6 @@ export function useChat(
               normalizedLandId,
               normalizedProjectId,
               normalizedConversationId,
-              user?.id,
             )
           ) {
             return

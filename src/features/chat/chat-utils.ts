@@ -49,7 +49,6 @@ export function formatMessageTime(iso: string): string {
 export function messageMatchesPeerThread(
   message: Pick<ChatMessage, 'peer_id' | 'sender_id' | 'conversation_id'>,
   conversationId: string | null,
-  _currentUserId?: string,
 ): boolean {
   if (conversationId) {
     return message.conversation_id === conversationId
@@ -68,7 +67,6 @@ export function messageMatchesContext(
   landId: string | null,
   projectId: string | null = null,
   conversationId: string | null = null,
-  currentUserId?: string,
 ): boolean {
   if (message.channel !== channel) {
     return false
@@ -86,7 +84,7 @@ export function messageMatchesContext(
     return false
   }
 
-  return messageMatchesPeerThread(message, conversationId, currentUserId)
+  return messageMatchesPeerThread(message, conversationId)
 }
 
 /** Case-insensitive body search for retained chat history (C-21). */

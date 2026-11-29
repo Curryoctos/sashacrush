@@ -105,14 +105,12 @@ describe('messageMatchesPeerThread', () => {
       messageMatchesPeerThread(
         { peer_id: null, conversation_id: null, sender_id: 'a' },
         null,
-        'a',
       ),
     ).toBe(true)
     expect(
       messageMatchesPeerThread(
         { peer_id: null, conversation_id: 'conv-1', sender_id: 'a' },
         null,
-        'a',
       ),
     ).toBe(false)
   })
@@ -122,14 +120,12 @@ describe('messageMatchesPeerThread', () => {
       messageMatchesPeerThread(
         { peer_id: null, conversation_id: 'conv-1', sender_id: 'admin-1' },
         'conv-1',
-        'admin-1',
       ),
     ).toBe(true)
     expect(
       messageMatchesPeerThread(
         { peer_id: null, conversation_id: 'conv-2', sender_id: 'admin-1' },
         'conv-1',
-        'admin-1',
       ),
     ).toBe(false)
   })
@@ -156,7 +152,6 @@ describe('messageMatchesContext', () => {
         'land-1',
         null,
         'conv-1',
-        'admin-1',
       ),
     ).toBe(true)
     expect(
@@ -166,7 +161,6 @@ describe('messageMatchesContext', () => {
         'land-1',
         null,
         null,
-        'admin-1',
       ),
     ).toBe(false)
   })
@@ -186,7 +180,6 @@ describe('messageMatchesContext', () => {
         null,
         'proj-1',
         'conv-2',
-        'admin-1',
       ),
     ).toBe(true)
     expect(
@@ -196,7 +189,6 @@ describe('messageMatchesContext', () => {
         null,
         'proj-1',
         'conv-9',
-        'admin-1',
       ),
     ).toBe(false)
   })
