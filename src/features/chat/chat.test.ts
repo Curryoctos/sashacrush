@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { getAutoReply, shouldAutoReply } from '@/features/chat/autoReply'
-import { countUnreadMessages, filterMessagesByQuery } from '@/features/chat/chat-utils'
+import {
+  countUnreadMessages,
+  filterMessagesByQuery,
+  messageMatchesContext,
+  messageMatchesPeerThread,
+} from '@/features/chat/chat-utils'
+import { contactLabel } from '@/features/chat/useChatContacts'
 import type { ChatMessage } from '@/types'
 
 describe('getAutoReply', () => {
@@ -90,5 +96,126 @@ describe('filterMessagesByQuery', () => {
   it('filters by body or sender', () => {
     expect(filterMessagesByQuery(messages, 'mubende')).toHaveLength(1)
     expect(filterMessagesByQuery(messages, 'steve')).toHaveLength(1)
+  })
+})
+
+describe('messageMatchesPeerThread', () => {
+  it('keeps shared messages only when peer is null', () => {
+    expect(
+      messageMatchesPeerThread(
+        { peer_id: null, sender_id: 'a' },
+        null,
+        'a',
+      ),
+    ).toBe(true)
+    expect(
+      messageMatchesPeerThread(
+        { peer_id: 'b', sender_id: 'a' },
+        null,
+        'a',
+      ),
+    ).toBe(false)
+  })
+
+  it('matches either direction of a direct pair', () => {
+    expect(
+      messageMatchesPeerThread(
+        { peer_id: 'agent-1', sender_id: 'admin-1' },
+        'agent-1',
+        'admin-1',
+      ),
+    ).toBe(true)
+    expect(
+      messageMatchesPeerThread(
+        { peer_id: 'admin-1', sender_id: 'agent-1' },
+        'agent-1',
+        'admin-1',
+      ),
+    ).toBe(true)
+    expect(
+      messageMatchesPeerThread(
+        { peer_id: 'agent-2', sender_id: 'admin-1' },
+        'agent-1',
+        'admin-1',
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('messageMatchesContext', () => {
+  const base: ChatMessage = {
+    id: '1',
+    channel: 'seller_channel',
+    land_id: 'land-1',
+    project_id: null,
+    peer_id: 'agent-1',
+    sender_id: 'admin-1',
+    body: 'hi',
+    created_at: '2026-07-01T10:00:00.000Z',
+  }
+
+  it('scopes land DMs to the selected peer', () => {
+    expect(
+      messageMatchesContext(
+        base,
+        'seller_channel',
+        'land-1',
+        null,
+        'agent-1',
+        'admin-1',
+      ),
+    ).toBe(true)
+    expect(
+      messageMatchesContext(
+        base,
+        'seller_channel',
+        'land-1',
+        null,
+        null,
+        'admin-1',
+      ),
+    ).toBe(false)
+  })
+
+  it('scopes project DMs without leaking across peers', () => {
+    const projectMsg = {
+      ...base,
+      land_id: null,
+      project_id: 'proj-1',
+      peer_id: 'agent-2',
+      sender_id: 'admin-1',
+    }
+    expect(
+      messageMatchesContext(
+        projectMsg,
+        'seller_channel',
+        null,
+        'proj-1',
+        'agent-2',
+        'admin-1',
+      ),
+    ).toBe(true)
+    expect(
+      messageMatchesContext(
+        projectMsg,
+        'seller_channel',
+        null,
+        'proj-1',
+        'agent-9',
+        'admin-1',
+      ),
+    ).toBe(false)
+  })
+})
+
+describe('contactLabel', () => {
+  it('includes role for identification', () => {
+    expect(
+      contactLabel({
+        full_name: 'Ada Agent',
+        email: 'ada@example.com',
+        role: 'agent',
+      }),
+    ).toBe('Ada Agent · agent')
   })
 })

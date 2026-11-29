@@ -840,6 +840,7 @@ export interface Database {
           channel: ChatChannel
           land_id: string | null
           project_id: string | null
+          peer_id: string | null
           sender_id: string
           body: string
           created_at: string
@@ -853,6 +854,7 @@ export interface Database {
           channel: ChatChannel
           land_id?: string | null
           project_id?: string | null
+          peer_id?: string | null
           sender_id: string
           body?: string
           created_at?: string
@@ -866,6 +868,7 @@ export interface Database {
           channel?: ChatChannel
           land_id?: string | null
           project_id?: string | null
+          peer_id?: string | null
           sender_id?: string
           body?: string
           created_at?: string
@@ -1200,6 +1203,19 @@ export interface Database {
       send_chat_auto_reply: {
         Args: { p_land_id: string; p_body: string }
         Returns: undefined
+      }
+      chat_peer_allowed: {
+        Args: {
+          p_channel: string
+          p_land_id: string | null
+          p_project_id: string | null
+          p_peer_id: string
+        }
+        Returns: boolean
+      }
+      chat_message_visible: {
+        Args: { p_peer_id: string | null; p_sender_id: string }
+        Returns: boolean
       }
       list_expired_chat_attachments: {
         Args: { p_retention_days?: number }

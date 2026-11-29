@@ -23,6 +23,12 @@ export function resolveSenderLabel(
     return 'Automated reply'
   }
 
+  // Direct threads always identify the counterpart by name.
+  if (message.peer_id) {
+    const profile = profiles.get(message.sender_id)
+    return profile?.full_name ?? profile?.email ?? 'Team member'
+  }
+
   if (message.sender_id === adminUserId) {
     return ADMIN_DISPLAY_NAME
   }
@@ -39,25 +45,51 @@ export function formatMessageTime(iso: string): string {
   }).format(new Date(iso))
 }
 
+/** True when message belongs to the selected shared or 1:1 thread. */
+export function messageMatchesPeerThread(
+  message: Pick<ChatMessage, 'peer_id' | 'sender_id'>,
+  peerId: string | null,
+  currentUserId: string | undefined,
+): boolean {
+  if (!peerId) {
+    return message.peer_id == null
+  }
+
+  if (!currentUserId) {
+    return false
+  }
+
+  return (
+    (message.sender_id === currentUserId && message.peer_id === peerId) ||
+    (message.sender_id === peerId && message.peer_id === currentUserId)
+  )
+}
+
 export function messageMatchesContext(
-  message: Pick<ChatMessage, 'channel' | 'land_id' | 'project_id'>,
+  message: Pick<ChatMessage, 'channel' | 'land_id' | 'project_id' | 'peer_id' | 'sender_id'>,
   channel: ChatMessage['channel'],
   landId: string | null,
   projectId: string | null = null,
+  peerId: string | null = null,
+  currentUserId?: string,
 ): boolean {
   if (message.channel !== channel) {
     return false
   }
 
   if (projectId) {
-    return message.project_id === projectId
+    if (message.project_id !== projectId) {
+      return false
+    }
+  } else if (channel === 'executive_channel' && !landId) {
+    if (message.land_id != null || message.project_id) {
+      return false
+    }
+  } else if (message.land_id !== landId) {
+    return false
   }
 
-  if (channel === 'executive_channel' && !landId) {
-    return message.land_id == null && !message.project_id
-  }
-
-  return message.land_id === landId
+  return messageMatchesPeerThread(message, peerId, currentUserId)
 }
 
 /** Case-insensitive body search for retained chat history (C-21). */
@@ -102,23 +134,27 @@ export function countUnreadMessages(
 export function unreadStorageKey(
   channel: ChatMessage['channel'],
   landId: string | null,
+  peerId: string | null = null,
 ): string {
-  return `sashacrush:chat:lastRead:${channel}:${landId ?? 'global'}`
+  const base = `sashacrush:chat:lastRead:${channel}:${landId ?? 'global'}`
+  return peerId ? `${base}:peer:${peerId}` : base
 }
 
 export function readLastReadAt(
   channel: ChatMessage['channel'],
   landId: string | null,
+  peerId: string | null = null,
 ): string | null {
-  return localStorage.getItem(unreadStorageKey(channel, landId))
+  return localStorage.getItem(unreadStorageKey(channel, landId, peerId))
 }
 
 export function writeLastReadAt(
   channel: ChatMessage['channel'],
   landId: string | null,
   iso: string,
+  peerId: string | null = null,
 ): void {
-  localStorage.setItem(unreadStorageKey(channel, landId), iso)
+  localStorage.setItem(unreadStorageKey(channel, landId, peerId), iso)
 }
 
 export function getUnreadCount(
@@ -126,6 +162,11 @@ export function getUnreadCount(
   landId: string | null,
   messages: ChatMessage[],
   currentUserId?: string,
+  peerId: string | null = null,
 ): number {
-  return countUnreadMessages(messages, currentUserId, readLastReadAt(channel, landId))
+  return countUnreadMessages(
+    messages,
+    currentUserId,
+    readLastReadAt(channel, landId, peerId),
+  )
 }

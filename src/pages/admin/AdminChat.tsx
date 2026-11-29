@@ -129,7 +129,7 @@ export function AdminChatPage() {
         backTo="/admin/dashboard"
         backLabel="Dashboard"
         title="Messages"
-        description="Seller and executive threads — text, voice notes, gallery photos, and documents. Project workspaces open project-scoped chat."
+        description="Individual and shared threads for land owners and executives — text, voice notes, gallery photos, and documents. Project workspaces open project-scoped staff chat."
       />
 
       {!channel && (
@@ -176,7 +176,11 @@ export function AdminChatPage() {
               Channels
             </Button>
           </div>
-          <ChatWindow landId={null} channel="executive_channel" />
+          <ChatWindow
+            landId={null}
+            channel="executive_channel"
+            contextLabel="Executive channel"
+          />
         </div>
       )}
 
@@ -239,7 +243,11 @@ export function AdminChatPage() {
               Deals
             </Button>
           </div>
-          <ChatWindow landId={selectedLand.id} channel="seller_channel" />
+          <ChatWindow
+            landId={selectedLand.id}
+            channel="seller_channel"
+            contextLabel={selectedLand.title}
+          />
         </div>
       )}
     </div>

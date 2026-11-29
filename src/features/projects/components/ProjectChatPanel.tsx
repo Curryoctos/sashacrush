@@ -9,13 +9,14 @@ export function ProjectChatPanel({ projectId }: ProjectChatPanelProps) {
   return (
     <div className="space-y-3">
       <p className="text-[13px] text-muted">
-        Messages for this project only — separate from land-deal seller channels.
-        Same composer as other portals: text, voice notes, gallery, and docs.
+        Project staff messaging — private Admin/Agent threads or a shared project
+        thread. Separate from land-deal seller channels.
       </p>
       <ChatWindow
         landId={null}
         projectId={projectId}
         channel="seller_channel"
+        contextLabel="Project staff"
       />
     </div>
   )

@@ -8,6 +8,8 @@ export interface ChatMessage {
   channel: ChatChannel
   land_id: string | null
   project_id?: string | null
+  /** Direct counterpart; null = shared channel thread. */
+  peer_id?: string | null
   sender_id: string
   body: string
   created_at: string
@@ -22,4 +24,7 @@ export interface ChatMessage {
 export type ChatMessageInsert = Pick<
   ChatMessage,
   'channel' | 'land_id' | 'sender_id' | 'body'
->
+> & {
+  peer_id?: string | null
+  project_id?: string | null
+}

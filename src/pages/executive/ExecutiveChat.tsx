@@ -8,10 +8,14 @@ export function ExecutiveChatPage() {
         backTo="/executive/dashboard"
         backLabel="Dashboard"
         title="Executive Communications"
-        description="Isolated admin ↔ executive channel (sellers cannot see it). Supports text, voice notes, gallery photos, and documents."
+        description="Private Admin ↔ Executive conversations (agents and sellers cannot see them). Supports text, voice notes, gallery photos, and documents."
       />
 
-      <ChatWindow landId={null} channel="executive_channel" />
+      <ChatWindow
+        landId={null}
+        channel="executive_channel"
+        contextLabel="Executive channel"
+      />
     </div>
   )
 }

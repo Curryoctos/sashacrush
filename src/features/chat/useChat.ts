@@ -20,7 +20,7 @@ export interface SendChatPayload {
 }
 
 const MESSAGE_SELECT =
-  'id, channel, land_id, project_id, sender_id, body, created_at, attachment_path, attachment_mime, attachment_name, attachment_bytes'
+  'id, channel, land_id, project_id, peer_id, sender_id, body, created_at, attachment_path, attachment_mime, attachment_name, attachment_bytes'
 
 type UserProfile = Pick<
   Database['public']['Tables']['users']['Row'],
@@ -38,7 +38,9 @@ function sortMessages(messages: ChatMessage[]): ChatMessage[] {
 function buildHistoryQuery(
   channel: ChatChannel,
   landId: string | null,
-  projectId: string | null = null,
+  projectId: string | null,
+  peerId: string | null,
+  currentUserId: string | undefined,
 ) {
   let query = supabase
     .from('chat_messages')
@@ -53,6 +55,14 @@ function buildHistoryQuery(
     query = query.is('land_id', null).is('project_id', null)
   } else if (landId) {
     query = query.eq('land_id', landId)
+  }
+
+  if (peerId && currentUserId) {
+    query = query.or(
+      `and(sender_id.eq.${currentUserId},peer_id.eq.${peerId}),and(sender_id.eq.${peerId},peer_id.eq.${currentUserId})`,
+    )
+  } else {
+    query = query.is('peer_id', null)
   }
 
   return query
@@ -86,7 +96,11 @@ async function enrichMessages(
 
     let senderName = profile?.full_name ?? profile?.email
     if (channel === 'seller_channel' && userRole === 'seller' && !isFromCurrentUser) {
-      senderName = isAutoReply ? 'Automated reply' : 'SashaCrush'
+      if (row.peer_id) {
+        senderName = profile?.full_name ?? profile?.email ?? 'Team member'
+      } else {
+        senderName = isAutoReply ? 'Automated reply' : 'SashaCrush'
+      }
     } else if (isAutoReply) {
       senderName = 'Automated reply'
     }
@@ -103,6 +117,7 @@ export function useChat(
   landId: string | null,
   channel: ChatChannel,
   projectId: string | null = null,
+  peerId: string | null = null,
 ) {
   const { user } = useAuth()
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -114,6 +129,7 @@ export function useChat(
 
   const normalizedLandId = landId || null
   const normalizedProjectId = projectId || null
+  const normalizedPeerId = peerId || null
 
   const loadMessages = useCallback(async () => {
     setIsLoading(true)
@@ -128,6 +144,8 @@ export function useChat(
         channel,
         normalizedLandId,
         normalizedProjectId,
+        normalizedPeerId,
+        user?.id,
       )
 
       if (queryError) {
@@ -153,14 +171,21 @@ export function useChat(
     } finally {
       setIsLoading(false)
     }
-  }, [channel, normalizedLandId, normalizedProjectId, user?.id, user?.role])
+  }, [
+    channel,
+    normalizedLandId,
+    normalizedProjectId,
+    normalizedPeerId,
+    user?.id,
+    user?.role,
+  ])
 
   useEffect(() => {
     void loadMessages()
   }, [loadMessages])
 
   useEffect(() => {
-    const topic = `chat:${channel}:${normalizedProjectId ?? normalizedLandId ?? 'global'}`
+    const topic = `chat:${channel}:${normalizedProjectId ?? normalizedLandId ?? 'global'}:${normalizedPeerId ?? 'shared'}`
     const filter = normalizedProjectId
       ? `channel=eq.${channel},project_id=eq.${normalizedProjectId}`
       : channel === 'executive_channel' && !normalizedLandId
@@ -185,6 +210,8 @@ export function useChat(
               channel,
               normalizedLandId,
               normalizedProjectId,
+              normalizedPeerId,
+              user?.id,
             )
           ) {
             return
@@ -222,7 +249,14 @@ export function useChat(
         realtimeRef.current = null
       }
     }
-  }, [channel, normalizedLandId, normalizedProjectId, user?.id, user?.role])
+  }, [
+    channel,
+    normalizedLandId,
+    normalizedProjectId,
+    normalizedPeerId,
+    user?.id,
+    user?.role,
+  ])
 
   const sendMessage = useCallback(
     async (payload: string | SendChatPayload) => {
@@ -265,6 +299,7 @@ export function useChat(
             channel,
             land_id: normalizedProjectId ? null : normalizedLandId,
             project_id: normalizedProjectId,
+            peer_id: normalizedPeerId,
             sender_id: user.id,
             body: trimmed,
             attachment_path: attachment?.path ?? null,
@@ -293,7 +328,8 @@ export function useChat(
           shouldAutoReply(channel) &&
           user.role === 'seller' &&
           normalizedLandId &&
-          trimmed
+          trimmed &&
+          !normalizedPeerId
         ) {
           const reply = getAutoReply(trimmed)
           if (reply) {
@@ -339,7 +375,7 @@ export function useChat(
         setIsSending(false)
       }
     },
-    [channel, normalizedLandId, normalizedProjectId, user],
+    [channel, normalizedLandId, normalizedProjectId, normalizedPeerId, user],
   )
 
   return {

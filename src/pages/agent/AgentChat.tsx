@@ -121,7 +121,11 @@ export function AgentChatPage() {
               All deals
             </Button>
           </div>
-          <ChatWindow landId={selectedLand.id} channel="seller_channel" />
+          <ChatWindow
+            landId={selectedLand.id}
+            channel="seller_channel"
+            contextLabel={selectedLand.title}
+          />
         </div>
       )}
     </div>
