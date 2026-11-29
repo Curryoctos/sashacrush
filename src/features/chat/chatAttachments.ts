@@ -1,5 +1,3 @@
-import { supabase } from '@/lib/supabase'
-
 export const CHAT_BUCKET = 'chat'
 export const CHAT_ATTACHMENT_MAX_BYTES = 15 * 1024 * 1024
 export const SIGNED_URL_TTL_SEC = 3600
@@ -76,6 +74,8 @@ export async function uploadChatAttachment(
   const objectName = `${crypto.randomUUID()}_${safeFileName(file.name)}`
   const path = `${userId}/${objectName}`
 
+  // Lazy import so pure helpers stay unit-testable without Vite env.
+  const { supabase } = await import('@/lib/supabase')
   const { error } = await supabase.storage.from(CHAT_BUCKET).upload(path, file, {
     contentType: mime,
     upsert: false,
@@ -94,6 +94,7 @@ export async function uploadChatAttachment(
 }
 
 export async function createChatAttachmentUrl(path: string): Promise<string | null> {
+  const { supabase } = await import('@/lib/supabase')
   const { data, error } = await supabase.storage
     .from(CHAT_BUCKET)
     .createSignedUrl(path, SIGNED_URL_TTL_SEC)
