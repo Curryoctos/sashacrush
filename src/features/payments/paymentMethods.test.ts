@@ -24,15 +24,15 @@ describe('paymentMethods', () => {
   it('labels methods for history rows', () => {
     expect(paymentMethodLabel('stripe', null)).toBe('Card · Stripe (retired)')
     expect(paymentMethodLabel('flutterwave', 'mtn')).toBe('MTN MoMo payout')
-    expect(paymentMethodLabel('manual', null)).toBe('Manual payout')
+    expect(paymentMethodLabel('manual', null)).toBe('WU / Venmo / Wire')
   })
 
   it('builds payout CTAs with amount', () => {
     expect(checkoutCtaLabel('stripe', 1500)).toBe('Card payouts not available')
     expect(checkoutCtaLabel('mtn', null)).toBe('Send MTN MoMo payout')
     expect(checkoutCtaLabel('mtn', 1500)).toBe('Pay out $1,500.00 via MTN MoMo')
-    expect(checkoutCtaLabel('manual', 100)).toBe('Create manual payout + reference')
-    expect(checkoutCtaLabel('crypto', 100)).toBe('Open Owner wallet → Convert and Pay')
+    expect(checkoutCtaLabel('manual', 100)).toBe('Create WU / Venmo / Wire reference')
+    expect(checkoutCtaLabel('crypto', 100)).toBe('Open Crypto pay → Convert and Pay')
   })
 
   it('blocks staff confirm for Flutterwave/Stripe; allows manual/crypto', () => {
