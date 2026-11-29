@@ -6,7 +6,7 @@ import {
   messageMatchesContext,
   messageMatchesPeerThread,
 } from '@/features/chat/chat-utils'
-import { contactLabel } from '@/features/chat/useChatContacts'
+import { contactLabel } from '@/features/chat/chat-utils'
 import type { ChatMessage } from '@/types'
 
 describe('getAutoReply', () => {

@@ -6,11 +6,8 @@ import {
   filterMessagesByQuery,
   writeLastReadAt,
 } from '@/features/chat/chat-utils'
-import {
-  contactLabel,
-  useChatContacts,
-  type ChatContact,
-} from '@/features/chat/useChatContacts'
+import { contactLabel, type ChatContact } from '@/features/chat/chat-utils'
+import { useChatContacts } from '@/features/chat/useChatContacts'
 import {
   conversationLabel,
   useChatConversations,

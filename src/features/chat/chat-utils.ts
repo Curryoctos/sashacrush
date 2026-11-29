@@ -2,6 +2,20 @@ import { isAutoReplyBody } from '@/features/chat/autoReply'
 import type { ChatMessage } from '@/types'
 import type { Database } from '@/types/database'
 
+export interface ChatContact {
+  id: string
+  email: string
+  full_name: string | null
+  role: string
+}
+
+export function contactLabel(
+  contact: Pick<ChatContact, 'full_name' | 'email' | 'role'>,
+): string {
+  const name = contact.full_name?.trim() || contact.email
+  return `${name} · ${contact.role}`
+}
+
 type UserProfile = Pick<
   Database['public']['Tables']['users']['Row'],
   'id' | 'full_name' | 'email'

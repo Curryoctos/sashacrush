@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  contactLabel,
+  type ChatContact,
+} from '@/features/chat/chat-utils'
 import { formatSupabaseError } from '@/lib/supabase-errors'
 import { supabase } from '@/lib/supabase'
 import type { ChatChannel } from '@/types/database'
 
-export interface ChatContact {
-  id: string
-  email: string
-  full_name: string | null
-  role: string
-}
+export type { ChatContact }
+export { contactLabel }
 
 export function useChatContacts(
   channel: ChatChannel,
@@ -75,9 +75,4 @@ export function useChatContacts(
     setQuery,
     reload,
   }
-}
-
-export function contactLabel(contact: Pick<ChatContact, 'full_name' | 'email' | 'role'>): string {
-  const name = contact.full_name?.trim() || contact.email
-  return `${name} · ${contact.role}`
 }
