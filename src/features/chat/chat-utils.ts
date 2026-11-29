@@ -49,7 +49,7 @@ export function formatMessageTime(iso: string): string {
 export function messageMatchesPeerThread(
   message: Pick<ChatMessage, 'peer_id' | 'sender_id' | 'conversation_id'>,
   conversationId: string | null,
-  currentUserId: string | undefined,
+  _currentUserId?: string,
 ): boolean {
   if (conversationId) {
     return message.conversation_id === conversationId
