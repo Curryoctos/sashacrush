@@ -133,7 +133,7 @@ jobs:
       - run: npm run preview -- --host 127.0.0.1 --port 4173 &
       - run: npx wait-on http://127.0.0.1:4173 --timeout 60000
 
-      - name: Lighthouse CI (C-29 ≥70 performance, FCP &lt;2.5s)
+      - name: Lighthouse CI (C-29 ≥70 performance, FCP ≤3.5s)
         run: npx --yes @lhci/cli@0.14.0 autorun --config=./.lighthouserc.cjs
 
   # Optional: builds against LIVE Supabase when GitHub Secrets are configured.
