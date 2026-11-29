@@ -148,13 +148,15 @@ VALUES (
   }'::jsonb
 );
 
--- Land-linked funding project (payments.project_id is required)
+-- Showcase projects may already exist from migration 20261119150000.
+-- Re-upsert so local seed can attach land_id and stay idempotent for CI.
 INSERT INTO public.projects (
   id, title, slug, description, cause, type, visibility,
   funding_goal_usd, funding_raised_usd, min_contribution_usd,
   location_name, country, latitude, longitude, status, tags, land_id
 )
-VALUES (
+VALUES
+(
   'a4eebc99-9c0b-4ef8-bb6d-6bb9bd380a77',
   'Mubende Land Acquisition',
   'mubende-land',
@@ -172,14 +174,7 @@ VALUES (
   'active',
   ARRAY['land', 'mubende', 'uganda'],
   'e4eebc99-9c0b-4ef8-bb6d-6bb9bd380a55'
-);
-
-INSERT INTO public.projects (
-  id, title, slug, description, cause, type, visibility,
-  funding_goal_usd, funding_raised_usd, min_contribution_usd,
-  location_name, country, latitude, longitude, status, tags
-)
-VALUES
+),
 (
   'b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a01',
   'Mubende Community School Wing',
@@ -196,7 +191,8 @@ VALUES
   0.5620,
   31.3970,
   'active',
-  ARRAY['education', 'community', 'uganda']
+  ARRAY['education', 'community', 'uganda'],
+  NULL
 ),
 (
   'b2eebc99-9c0b-4ef8-bb6d-6bb9bd380a02',
@@ -214,8 +210,26 @@ VALUES
   0.5510,
   31.4200,
   'active',
-  ARRAY['agriculture', 'cooperative', 'uganda']
-);
+  ARRAY['agriculture', 'cooperative', 'uganda'],
+  NULL
+)
+ON CONFLICT (id) DO UPDATE SET
+  title = EXCLUDED.title,
+  slug = EXCLUDED.slug,
+  description = EXCLUDED.description,
+  cause = EXCLUDED.cause,
+  type = EXCLUDED.type,
+  visibility = EXCLUDED.visibility,
+  funding_goal_usd = EXCLUDED.funding_goal_usd,
+  min_contribution_usd = EXCLUDED.min_contribution_usd,
+  location_name = EXCLUDED.location_name,
+  country = EXCLUDED.country,
+  latitude = EXCLUDED.latitude,
+  longitude = EXCLUDED.longitude,
+  status = EXCLUDED.status,
+  tags = EXCLUDED.tags,
+  land_id = COALESCE(EXCLUDED.land_id, public.projects.land_id),
+  updated_at = now();
 
 -- Payment record — sellers must NEVER see this via RLS
 INSERT INTO public.payments (
