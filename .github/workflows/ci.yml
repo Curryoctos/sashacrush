@@ -57,6 +57,20 @@ jobs:
     runs-on: ubuntu-latest
     needs: quality
     steps:
+      # Supabase host ports (5432x) sit inside Linux's ephemeral range; outbound
+      # sockets from checkout/image pulls can hold one and break `supabase start`.
+      - name: Reserve Supabase local ports
+        run: |
+          existing="$(sysctl -n net.ipv4.ip_local_reserved_ports 2>/dev/null || true)"
+          if [ -n "$existing" ]; then
+            sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${existing},54320-54329"
+          else
+            sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          fi
+          for p in 54321 54322 54323 54324 54325 54326 54327; do
+            sudo ss -K "sport = :$p" 2>/dev/null || true
+          done
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
@@ -81,6 +95,18 @@ jobs:
     runs-on: ubuntu-latest
     needs: integration
     steps:
+      - name: Reserve Supabase local ports
+        run: |
+          existing="$(sysctl -n net.ipv4.ip_local_reserved_ports 2>/dev/null || true)"
+          if [ -n "$existing" ]; then
+            sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${existing},54320-54329"
+          else
+            sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+          fi
+          for p in 54321 54322 54323 54324 54325 54326 54327; do
+            sudo ss -K "sport = :$p" 2>/dev/null || true
+          done
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
