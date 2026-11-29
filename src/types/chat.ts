@@ -11,6 +11,10 @@ export interface ChatMessage {
   sender_id: string
   body: string
   created_at: string
+  attachment_path?: string | null
+  attachment_mime?: string | null
+  attachment_name?: string | null
+  attachment_bytes?: number | null
   sender_name?: string
   is_auto_reply?: boolean
 }

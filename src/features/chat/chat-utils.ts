@@ -72,7 +72,12 @@ export function filterMessagesByQuery(
   return messages.filter((message) => {
     const body = message.body.toLowerCase()
     const sender = (message.sender_name ?? '').toLowerCase()
-    return body.includes(needle) || sender.includes(needle)
+    const attachment = (message.attachment_name ?? '').toLowerCase()
+    return (
+      body.includes(needle) ||
+      sender.includes(needle) ||
+      attachment.includes(needle)
+    )
   })
 }
 

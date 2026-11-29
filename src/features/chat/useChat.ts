@@ -7,11 +7,20 @@ import {
   messageMatchesContext,
 } from '@/features/chat/chat-utils'
 import { fetchAdminUserId } from '@/features/chat/fetchAdminUserId'
+import { uploadChatAttachment } from '@/features/chat/chatAttachments'
 import { formatSupabaseError, isRlsViolation } from '@/lib/supabase-errors'
 import { supabase } from '@/lib/supabase'
 import type { ChatMessage } from '@/types'
 import type { ChatChannel } from '@/types/database'
 import type { Database } from '@/types/database'
+
+export interface SendChatPayload {
+  body?: string
+  file?: File | null
+}
+
+const MESSAGE_SELECT =
+  'id, channel, land_id, project_id, sender_id, body, created_at, attachment_path, attachment_mime, attachment_name, attachment_bytes'
 
 type UserProfile = Pick<
   Database['public']['Tables']['users']['Row'],
@@ -33,7 +42,7 @@ function buildHistoryQuery(
 ) {
   let query = supabase
     .from('chat_messages')
-    .select('id, channel, land_id, project_id, sender_id, body, created_at')
+    .select(MESSAGE_SELECT)
     .eq('channel', channel)
     .order('created_at', { ascending: true })
     .limit(HISTORY_LIMIT)
@@ -216,16 +225,40 @@ export function useChat(
   }, [channel, normalizedLandId, normalizedProjectId, user?.id, user?.role])
 
   const sendMessage = useCallback(
-    async (body: string) => {
-      const trimmed = body.trim()
-      if (!trimmed || !user) {
+    async (payload: string | SendChatPayload) => {
+      if (!user) {
+        return
+      }
+
+      const input =
+        typeof payload === 'string' ? { body: payload, file: null } : payload
+      const trimmed = (input.body ?? '').trim()
+      const file = input.file ?? null
+
+      if (!trimmed && !file) {
         return
       }
 
       setIsSending(true)
       setError(null)
 
+      let uploadedPath: string | null = null
+
       try {
+        let attachment:
+          | {
+              path: string
+              mime: string
+              name: string
+              bytes: number
+            }
+          | null = null
+
+        if (file) {
+          attachment = await uploadChatAttachment(user.id, file)
+          uploadedPath = attachment.path
+        }
+
         const { data: inserted, error: insertError } = await supabase
           .from('chat_messages')
           .insert({
@@ -234,11 +267,18 @@ export function useChat(
             project_id: normalizedProjectId,
             sender_id: user.id,
             body: trimmed,
+            attachment_path: attachment?.path ?? null,
+            attachment_mime: attachment?.mime ?? null,
+            attachment_name: attachment?.name ?? null,
+            attachment_bytes: attachment?.bytes ?? null,
           })
           .select('id')
           .single()
 
         if (insertError) {
+          if (uploadedPath) {
+            void supabase.storage.from('chat').remove([uploadedPath])
+          }
           if (isRlsViolation(insertError)) {
             setError('You do not have permission to send messages in this conversation.')
             return
@@ -246,9 +286,15 @@ export function useChat(
           throw insertError
         }
 
+        uploadedPath = null
         let autoReplySent = false
 
-        if (shouldAutoReply(channel) && user.role === 'seller' && normalizedLandId) {
+        if (
+          shouldAutoReply(channel) &&
+          user.role === 'seller' &&
+          normalizedLandId &&
+          trimmed
+        ) {
           const reply = getAutoReply(trimmed)
           if (reply) {
             autoReplySent = true
@@ -285,6 +331,9 @@ export function useChat(
           void notifySellerAdminMessage(inserted.id, normalizedLandId)
         }
       } catch (err) {
+        if (uploadedPath) {
+          void supabase.storage.from('chat').remove([uploadedPath])
+        }
         setError(formatSupabaseError(err as Error))
       } finally {
         setIsSending(false)

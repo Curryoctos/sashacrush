@@ -843,6 +843,10 @@ export interface Database {
           sender_id: string
           body: string
           created_at: string
+          attachment_path: string | null
+          attachment_mime: string | null
+          attachment_name: string | null
+          attachment_bytes: number | null
         }
         Insert: {
           id?: string
@@ -850,8 +854,12 @@ export interface Database {
           land_id?: string | null
           project_id?: string | null
           sender_id: string
-          body: string
+          body?: string
           created_at?: string
+          attachment_path?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_bytes?: number | null
         }
         Update: {
           id?: string
@@ -861,6 +869,10 @@ export interface Database {
           sender_id?: string
           body?: string
           created_at?: string
+          attachment_path?: string | null
+          attachment_mime?: string | null
+          attachment_name?: string | null
+          attachment_bytes?: number | null
         }
         Relationships: []
       }
