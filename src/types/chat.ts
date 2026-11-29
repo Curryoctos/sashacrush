@@ -10,6 +10,8 @@ export interface ChatMessage {
   project_id?: string | null
   /** Direct counterpart; null = shared channel thread. */
   peer_id?: string | null
+  /** Membership-scoped thread; null = legacy shared/peer rules. */
+  conversation_id?: string | null
   sender_id: string
   body: string
   created_at: string

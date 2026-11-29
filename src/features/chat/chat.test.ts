@@ -100,42 +100,35 @@ describe('filterMessagesByQuery', () => {
 })
 
 describe('messageMatchesPeerThread', () => {
-  it('keeps shared messages only when peer is null', () => {
+  it('keeps shared messages only when conversation is null', () => {
     expect(
       messageMatchesPeerThread(
-        { peer_id: null, sender_id: 'a' },
+        { peer_id: null, conversation_id: null, sender_id: 'a' },
         null,
         'a',
       ),
     ).toBe(true)
     expect(
       messageMatchesPeerThread(
-        { peer_id: 'b', sender_id: 'a' },
+        { peer_id: null, conversation_id: 'conv-1', sender_id: 'a' },
         null,
         'a',
       ),
     ).toBe(false)
   })
 
-  it('matches either direction of a direct pair', () => {
+  it('matches membership-scoped conversation ids', () => {
     expect(
       messageMatchesPeerThread(
-        { peer_id: 'agent-1', sender_id: 'admin-1' },
-        'agent-1',
+        { peer_id: null, conversation_id: 'conv-1', sender_id: 'admin-1' },
+        'conv-1',
         'admin-1',
       ),
     ).toBe(true)
     expect(
       messageMatchesPeerThread(
-        { peer_id: 'admin-1', sender_id: 'agent-1' },
-        'agent-1',
-        'admin-1',
-      ),
-    ).toBe(true)
-    expect(
-      messageMatchesPeerThread(
-        { peer_id: 'agent-2', sender_id: 'admin-1' },
-        'agent-1',
+        { peer_id: null, conversation_id: 'conv-2', sender_id: 'admin-1' },
+        'conv-1',
         'admin-1',
       ),
     ).toBe(false)
@@ -148,20 +141,21 @@ describe('messageMatchesContext', () => {
     channel: 'seller_channel',
     land_id: 'land-1',
     project_id: null,
-    peer_id: 'agent-1',
+    peer_id: null,
+    conversation_id: 'conv-1',
     sender_id: 'admin-1',
     body: 'hi',
     created_at: '2026-07-01T10:00:00.000Z',
   }
 
-  it('scopes land DMs to the selected peer', () => {
+  it('scopes land threads to the selected conversation', () => {
     expect(
       messageMatchesContext(
         base,
         'seller_channel',
         'land-1',
         null,
-        'agent-1',
+        'conv-1',
         'admin-1',
       ),
     ).toBe(true)
@@ -177,12 +171,12 @@ describe('messageMatchesContext', () => {
     ).toBe(false)
   })
 
-  it('scopes project DMs without leaking across peers', () => {
+  it('scopes project threads without leaking across conversations', () => {
     const projectMsg = {
       ...base,
       land_id: null,
       project_id: 'proj-1',
-      peer_id: 'agent-2',
+      conversation_id: 'conv-2',
       sender_id: 'admin-1',
     }
     expect(
@@ -191,7 +185,7 @@ describe('messageMatchesContext', () => {
         'seller_channel',
         null,
         'proj-1',
-        'agent-2',
+        'conv-2',
         'admin-1',
       ),
     ).toBe(true)
@@ -201,7 +195,7 @@ describe('messageMatchesContext', () => {
         'seller_channel',
         null,
         'proj-1',
-        'agent-9',
+        'conv-9',
         'admin-1',
       ),
     ).toBe(false)

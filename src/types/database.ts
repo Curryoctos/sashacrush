@@ -841,6 +841,7 @@ export interface Database {
           land_id: string | null
           project_id: string | null
           peer_id: string | null
+          conversation_id: string | null
           sender_id: string
           body: string
           created_at: string
@@ -855,6 +856,7 @@ export interface Database {
           land_id?: string | null
           project_id?: string | null
           peer_id?: string | null
+          conversation_id?: string | null
           sender_id: string
           body?: string
           created_at?: string
@@ -869,6 +871,7 @@ export interface Database {
           land_id?: string | null
           project_id?: string | null
           peer_id?: string | null
+          conversation_id?: string | null
           sender_id?: string
           body?: string
           created_at?: string
@@ -1230,6 +1233,44 @@ export interface Database {
           full_name: string | null
           role: string
         }[]
+      }
+      list_chat_conversations: {
+        Args: {
+          p_channel: string
+          p_land_id?: string | null
+          p_project_id?: string | null
+        }
+        Returns: {
+          id: string
+          channel: string
+          land_id: string | null
+          project_id: string | null
+          kind: string
+          title: string | null
+          created_at: string
+          member_count: number
+          member_names: string | null
+        }[]
+      }
+      create_chat_conversation: {
+        Args: {
+          p_channel: string
+          p_land_id: string | null
+          p_project_id: string | null
+          p_kind: string
+          p_member_ids: string[]
+          p_title?: string | null
+        }
+        Returns: string
+      }
+      chat_member_allowed: {
+        Args: {
+          p_channel: string
+          p_land_id: string | null
+          p_project_id: string | null
+          p_member_id: string
+        }
+        Returns: boolean
       }
       list_expired_chat_attachments: {
         Args: { p_retention_days?: number }
