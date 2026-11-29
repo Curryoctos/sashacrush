@@ -28,8 +28,13 @@ export async function extractEdgeFunctionError(
     if (context instanceof Response) {
       try {
         const body: unknown = await context.clone().json()
-        if (body && typeof body === 'object' && 'error' in body && body.error) {
-          return String(body.error)
+        if (body && typeof body === 'object') {
+          if ('error' in body && body.error) {
+            return String(body.error)
+          }
+          if ('message' in body && body.message) {
+            return String(body.message)
+          }
         }
       } catch {
         // Fall through to other extractors.

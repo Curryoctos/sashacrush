@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { invokeEdgeFunction } from '@/lib/invokeEdgeFunction'
+import { formatSupabaseError } from '@/lib/supabase-errors'
+import { supabase } from '@/lib/supabase'
 import type { ChatChannel } from '@/types/database'
 
 export interface ChatContact {
@@ -28,20 +29,32 @@ export function useChatContacts(
     setIsLoading(true)
     setError(null)
     try {
-      const data = await invokeEdgeFunction<{ contacts?: ChatContact[] }>(
-        'list-chat-contacts',
-        {
-          channel,
-          landId,
-          projectId,
-          query: query.trim() || undefined,
-        },
-        'Could not load contacts.',
+      const { data, error: rpcError } = await supabase.rpc('list_chat_contacts', {
+        p_channel: channel,
+        p_land_id: landId,
+        p_project_id: projectId,
+        p_query: query.trim() || null,
+      })
+
+      if (rpcError) {
+        throw rpcError
+      }
+
+      setContacts(
+        (data ?? []).map((row) => ({
+          id: row.id,
+          email: row.email,
+          full_name: row.full_name,
+          role: row.role,
+        })),
       )
-      setContacts(data.contacts ?? [])
     } catch (err) {
       setContacts([])
-      setError(err instanceof Error ? err.message : 'Could not load contacts.')
+      setError(
+        err instanceof Error
+          ? formatSupabaseError(err)
+          : 'Could not load contacts.',
+      )
     } finally {
       setIsLoading(false)
     }

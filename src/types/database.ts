@@ -1217,6 +1217,20 @@ export interface Database {
         Args: { p_peer_id: string | null; p_sender_id: string }
         Returns: boolean
       }
+      list_chat_contacts: {
+        Args: {
+          p_channel: string
+          p_land_id?: string | null
+          p_project_id?: string | null
+          p_query?: string | null
+        }
+        Returns: {
+          id: string
+          email: string
+          full_name: string | null
+          role: string
+        }[]
+      }
       list_expired_chat_attachments: {
         Args: { p_retention_days?: number }
         Returns: {
