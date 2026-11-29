@@ -83,9 +83,13 @@ export function ExecutiveDealPage() {
 
           <div className="flex flex-wrap gap-2">
             <Link to="/executive/communications">
-              <Button>Executive communications</Button>
+              <Button>Open messages</Button>
             </Link>
           </div>
+          <p className="text-[13px] text-muted">
+            Executive communications support text, voice notes, gallery photos,
+            and documents. Seller deal threads stay in admin/agent/seller chat.
+          </p>
         </>
       )}
     </div>

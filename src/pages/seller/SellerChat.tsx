@@ -45,7 +45,7 @@ export function SellerChatPage() {
         backTo="/seller/dashboard"
         backLabel="Dashboard"
         title="Messages"
-        description="Select a deal to open the conversation."
+        description="Message the SashaCrush team — text, voice notes, gallery photos, or documents."
       />
 
       {isLoading && <p className="text-sm text-muted">Loading deals…</p>}

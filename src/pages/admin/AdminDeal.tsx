@@ -26,7 +26,7 @@ export function AdminDealPage() {
       {
         id: 'chat',
         label: 'Messages',
-        hint: 'Align with seller',
+        hint: 'Text, voice, photos, docs',
         to: `/admin/chat?land=${id}`,
         done: dealQuery.data.unreadCount === 0,
       },
@@ -82,9 +82,10 @@ export function AdminDealPage() {
           <div className="ui-page pb-0 space-y-3">
             <p className="text-sm text-muted">
               This deal cockpit is the single path for this land: message the
-              seller → field proof → e-sign docs → seller payouts → receipts.
-              Finance capital/crypto live under Finance; keep payouts here via
-              the linked project when possible.
+              seller (text, voice notes, gallery, or docs) → field proof →
+              e-sign docs → seller payouts → receipts. Finance capital/crypto
+              live under Finance; keep payouts here via the linked project when
+              possible.
             </p>
             {linkedProject ? (
               <LinkedProjectCard

@@ -129,7 +129,7 @@ export function AdminChatPage() {
         backTo="/admin/dashboard"
         backLabel="Dashboard"
         title="Messages"
-        description="Open a channel, then a deal when needed. Project workspaces open project-scoped chat."
+        description="Seller and executive threads — text, voice notes, gallery photos, and documents. Project workspaces open project-scoped chat."
       />
 
       {!channel && (

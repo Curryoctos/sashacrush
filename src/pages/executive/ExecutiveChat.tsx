@@ -8,7 +8,7 @@ export function ExecutiveChatPage() {
         backTo="/executive/dashboard"
         backLabel="Dashboard"
         title="Executive Communications"
-        description="Isolated channel for admin and executive discussion. Sellers cannot see this channel."
+        description="Isolated admin ↔ executive channel (sellers cannot see it). Supports text, voice notes, gallery photos, and documents."
       />
 
       <ChatWindow landId={null} channel="executive_channel" />

@@ -43,7 +43,7 @@ export const PROJECT_FOLDER_LABELS: Record<ProjectFolderId, string> = {
 export const PROJECT_FOLDER_DESCRIPTIONS: Record<ProjectFolderId, string> = {
   overview: 'Cause, goal, and funding progress',
   documents: 'Upload and track project documents',
-  messages: 'Staff conversation for this project',
+  messages: 'Project thread — text, voice, photos, docs',
   payments: 'Purchases and disbursements — linked land stays in context',
   photos: 'Site and progress photos for this project',
   media: 'Private video vault tied to this project',

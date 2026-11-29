@@ -325,6 +325,11 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
           </svg>
         </Button>
       </div>
+
+      <p className="mt-2 text-[12px] text-muted">
+        Attach a photo or document, or tap the mic for a voice note. Same tools
+        on every portal conversation.
+      </p>
     </form>
   )
 }

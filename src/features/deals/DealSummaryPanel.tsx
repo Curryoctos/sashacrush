@@ -42,7 +42,7 @@ export function DealSummaryPanel({
         description={
           deal.land.location
             ? `${deal.land.location} · Deal workspace`
-            : 'Deal workspace — messages, docs, photos, and seller payouts'
+            : 'Deal workspace — messages (text/voice/files), docs, photos, payouts'
         }
         backTo={backLink.to}
         backLabel={backLink.label}

@@ -82,7 +82,7 @@ export function AgentChatPage() {
         backTo="/agent/dashboard"
         backLabel="Dashboard"
         title="Seller Messages"
-        description="Select a deal to open the conversation."
+        description="Same deal thread as admin and seller — send text, voice notes, gallery photos, or documents."
       />
 
       {landsQuery.isLoading && (
