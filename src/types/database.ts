@@ -1201,6 +1201,18 @@ export interface Database {
         Args: { p_land_id: string; p_body: string }
         Returns: undefined
       }
+      list_expired_chat_attachments: {
+        Args: { p_retention_days?: number }
+        Returns: {
+          message_id: string
+          attachment_path: string
+          created_at: string
+        }[]
+      }
+      clear_chat_attachment_refs: {
+        Args: { p_paths: string[] }
+        Returns: number
+      }
       analytics_portfolio_snapshot: {
         Args: Record<string, never>
         Returns: Json

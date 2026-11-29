@@ -43,6 +43,25 @@ supabase secrets set FLUTTERWAVE_WEBHOOK_HASH=<dashboard-secret-hash>
 
 Optional: `RESEND_FROM_EMAIL=notifications@sashacrush.com`
 
+### Chat attachment storage cleanup
+
+Chat media (voice / gallery / docs) uses the private `chat` bucket with:
+
+- Per-file caps (photos/voice 5 MB, docs 10 MB)
+- Per-user daily upload budget (100 MB)
+- 90-day retention purge via `cleanup-chat-storage`
+
+Schedule weekly (GitHub Actions cron, Supabase scheduled function, or ops curl):
+
+```bash
+curl -X POST "$SUPABASE_URL/functions/v1/cleanup-chat-storage" \
+  -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"retentionDays":90}'
+```
+
+Dry-run first with `"dryRun": true`.
+
 ## 3. Database webhooks
 
 Configure in Supabase Dashboard → Database → Webhooks:

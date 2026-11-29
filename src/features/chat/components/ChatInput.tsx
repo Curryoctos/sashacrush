@@ -3,6 +3,7 @@ import { FileText, Image as ImageIcon, Mic, Paperclip, Square, X } from 'lucide-
 import { Button } from '@/components/ui/Button'
 import { IconActionButton } from '@/components/ui/IconActionButton'
 import {
+  CHAT_VOICE_MAX_SECONDS,
   pickVoiceRecorderMime,
   validateChatAttachment,
   voiceNoteFileName,
@@ -148,7 +149,14 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
       setRecording(true)
       setRecordSeconds(0)
       timerRef.current = window.setInterval(() => {
-        setRecordSeconds((seconds) => seconds + 1)
+        setRecordSeconds((seconds) => {
+          const next = seconds + 1
+          if (next >= CHAT_VOICE_MAX_SECONDS) {
+            // Auto-stop at cap to keep voice traffic bounded.
+            window.setTimeout(() => stopRecorder(true), 0)
+          }
+          return next
+        })
       }, 1000)
     } catch {
       stopMediaTracks()
@@ -327,8 +335,9 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
       </div>
 
       <p className="mt-2 text-[12px] text-muted">
-        Attach a photo or document, or tap the mic for a voice note. Same tools
-        on every portal conversation.
+        Photos/docs/voice notes · voice max {Math.floor(CHAT_VOICE_MAX_SECONDS / 60)}{' '}
+        min · daily upload budget applies · older attachments are cleaned up
+        automatically.
       </p>
     </form>
   )

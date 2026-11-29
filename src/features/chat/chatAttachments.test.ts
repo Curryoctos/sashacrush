@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   chatAttachmentKind,
+  chatAttachmentLimitBytes,
   validateChatAttachment,
   voiceNoteFileName,
 } from '@/features/chat/chatAttachments'
@@ -13,14 +14,20 @@ describe('chatAttachments', () => {
     expect(chatAttachmentKind('application/zip')).toBe('other')
   })
 
+  it('enforces per-kind size limits', () => {
+    expect(chatAttachmentLimitBytes('image')).toBe(5 * 1024 * 1024)
+    expect(chatAttachmentLimitBytes('audio')).toBe(5 * 1024 * 1024)
+    expect(chatAttachmentLimitBytes('document')).toBe(10 * 1024 * 1024)
+  })
+
   it('rejects empty or oversized files', () => {
     expect(validateChatAttachment(new File([], 'empty.png', { type: 'image/png' }))).toMatch(
       /empty/i,
     )
-    const huge = new File([new Uint8Array(16 * 1024 * 1024)], 'big.png', {
+    const hugePhoto = new File([new Uint8Array(6 * 1024 * 1024)], 'big.png', {
       type: 'image/png',
     })
-    expect(validateChatAttachment(huge)).toMatch(/15 MB/i)
+    expect(validateChatAttachment(hugePhoto)).toMatch(/Photos must be/i)
   })
 
   it('accepts gallery images, docs, and voice notes', () => {

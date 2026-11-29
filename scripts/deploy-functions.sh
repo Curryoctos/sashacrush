@@ -19,6 +19,7 @@ FUNCTIONS=(
   initiate-project-contribution
   stripe-webhook
   flutterwave-webhook
+  cleanup-chat-storage
 )
 
 # Prefer local/npx CLI — global `supabase` is often missing from PATH.
