@@ -81,19 +81,30 @@ export async function consumeAuthCallbackUrl(): Promise<{
   const accessToken = hash.get('access_token')
   const refreshToken = hash.get('refresh_token')
 
+  // Capture recovery intent before local sign-out (SIGNED_OUT must not wipe it).
+  const pendingRecovery =
+    type === 'recovery' || asOtpType(hash.get('type')) === 'recovery'
+  if (pendingRecovery) {
+    markPasswordRecovery()
+  }
+
   // Drop whatever was signed in before this link (fixes magic-link → wrong user).
   await supabase.auth.signOut({ scope: 'local' })
 
+  if (pendingRecovery) {
+    markPasswordRecovery()
+  }
+
   if (tokenHash && type) {
-    if (type === 'recovery') {
-      markPasswordRecovery()
-    }
     const { error } = await supabase.auth.verifyOtp({
       token_hash: tokenHash,
       type,
     })
     if (error) {
       return { type, error: error.message }
+    }
+    if (type === 'recovery') {
+      markPasswordRecovery()
     }
     return { type, error: null }
   }
@@ -102,6 +113,11 @@ export async function consumeAuthCallbackUrl(): Promise<{
     const { error } = await supabase.auth.exchangeCodeForSession(code)
     if (error) {
       return { type: 'session', error: error.message }
+    }
+    // Recovery PKCE codes emit PASSWORD_RECOVERY; keep flag if already set.
+    if (readRecoveryFlag()) {
+      markPasswordRecovery()
+      return { type: 'recovery', error: null }
     }
     return { type: 'session', error: null }
   }
@@ -117,6 +133,9 @@ export async function consumeAuthCallbackUrl(): Promise<{
     })
     if (error) {
       return { type: hashType ?? 'session', error: error.message }
+    }
+    if (hashType === 'recovery') {
+      markPasswordRecovery()
     }
     return { type: hashType ?? 'session', error: null }
   }

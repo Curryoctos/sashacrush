@@ -17,6 +17,8 @@ export function SetPasswordPage() {
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  /** Prevents bounce to the dashboard between updatePassword and signOut. */
+  const [finishing, setFinishing] = useState(false)
 
   if (isLoading) {
     return (
@@ -27,12 +29,12 @@ export function SetPasswordPage() {
   }
 
   // Recovery/invite session already completed — go to workspace.
-  if (user && !needsPasswordSetup) {
+  if (user && !needsPasswordSetup && !finishing && !submitting) {
     return <Navigate to={ROLE_DASHBOARD_PATH[user.role]} replace />
   }
 
   // No recovery session (expired / already used / wrong link).
-  if (!needsPasswordSetup || !user) {
+  if (!finishing && (!needsPasswordSetup || !user)) {
     return (
       <div className="flex min-h-screen flex-col bg-canvas">
         <header className="flex items-center justify-between gap-4 px-5 py-4 sm:px-8">
@@ -74,11 +76,13 @@ export function SetPasswordPage() {
     }
 
     setSubmitting(true)
+    setFinishing(true)
     try {
       await updatePassword(password)
       await signOut()
       navigate('/login', { replace: true })
     } catch (err) {
+      setFinishing(false)
       setError(err instanceof Error ? err.message : 'Could not save password.')
     } finally {
       setSubmitting(false)

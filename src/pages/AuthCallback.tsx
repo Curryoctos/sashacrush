@@ -4,6 +4,7 @@ import { BrandMark } from '@/components/ui/BrandMark'
 import { Card } from '@/components/ui/Card'
 import {
   consumeAuthCallbackUrl,
+  markPasswordRecovery,
   readRecoveryFlag,
 } from '@/lib/authCallback'
 import { supabase } from '@/lib/supabase'
@@ -25,10 +26,15 @@ export function AuthCallbackPage() {
         return
       }
 
+      const isRecovery = result.type === 'recovery' || readRecoveryFlag()
+      if (isRecovery) {
+        markPasswordRecovery()
+      }
+
       // Strip credentials from the address bar.
       window.history.replaceState({}, document.title, '/auth/callback')
 
-      if (result.type === 'recovery' || readRecoveryFlag()) {
+      if (isRecovery) {
         navigate('/set-password', { replace: true })
         return
       }

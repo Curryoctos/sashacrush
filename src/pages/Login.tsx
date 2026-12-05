@@ -342,10 +342,7 @@ export function LoginPage() {
 
             {mode === 'staff' && staffPanel === 'forgot' && (
               <form onSubmit={handleForgotSubmit} className="mt-5 space-y-4">
-                <p className="ui-hint">
-                  We’ll email a reset link. It opens the set-password page and
-                  replaces any older session in this browser.
-                </p>
+                <p className="ui-hint">We’ll email a reset link.</p>
                 <div className="ui-field">
                   <label htmlFor="reset-email" className="ui-label">
                     Email

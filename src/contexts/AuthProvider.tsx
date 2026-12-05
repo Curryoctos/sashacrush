@@ -65,9 +65,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
         markPasswordRecovery()
         setNeedsPasswordSetup(true)
       }
+      if (event === 'SIGNED_IN' && readRecoveryFlag()) {
+        setNeedsPasswordSetup(true)
+      }
       if (event === 'SIGNED_OUT') {
-        clearPasswordRecovery()
-        setNeedsPasswordSetup(false)
+        // Email-link flows call local signOut before swapping sessions.
+        // Only clear recovery when the flag is already gone (explicit signOut /
+        // successful password update clears it before this event).
+        setNeedsPasswordSetup(readRecoveryFlag())
       }
       setSession(nextSession)
       setAuthReady(true)
@@ -109,7 +114,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser(null)
       } else {
         setUser(profile)
-        if (profile.mustResetPassword) {
+        if (profile.mustResetPassword || readRecoveryFlag()) {
           markPasswordRecovery()
           setNeedsPasswordSetup(true)
         }
