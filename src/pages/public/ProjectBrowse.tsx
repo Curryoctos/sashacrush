@@ -82,8 +82,9 @@ export function ProjectBrowsePage() {
             progress you can verify.
           </p>
           <div className="sc-hero-reveal sc-hero-reveal-delay-3 mt-7 flex flex-wrap gap-2">
-            <Button
-              className="bg-white text-ink hover:bg-white/90"
+            <button
+              type="button"
+              className="inline-flex h-9 items-center justify-center rounded-lg bg-white px-3.5 text-[13px] font-medium text-[#0a0a0a] transition hover:bg-white/90"
               onClick={() =>
                 document.getElementById('project-grid')?.scrollIntoView({
                   behavior: 'smooth',
@@ -91,14 +92,12 @@ export function ProjectBrowsePage() {
               }
             >
               Browse projects
-            </Button>
-            <Link to="/about">
-              <Button
-                variant="secondary"
-                className="border-white/25 bg-transparent text-white hover:bg-white/10"
-              >
-                How it works
-              </Button>
+            </button>
+            <Link
+              to="/about"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-white/25 bg-transparent px-3.5 text-[13px] font-medium text-white transition hover:bg-white/10"
+            >
+              How it works
             </Link>
           </div>
         </div>
