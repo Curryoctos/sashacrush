@@ -68,6 +68,7 @@ export function CargoShipmentList({
                   {shipment.assignee_name || shipment.assignee_email
                     ? ` · ${shipment.assignee_name ?? shipment.assignee_email}`
                     : ' · Unassigned'}
+                  {shipment.project_title ? ` · ${shipment.project_title}` : ''}
                 </p>
                 <p className="mt-1 line-clamp-2 text-sm text-ink">{shipment.description}</p>
               </div>
@@ -169,21 +170,51 @@ function ShipmentDetail({
       ) : null}
 
       {isAdmin && next && onAdvance ? (
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy}
-          onClick={() => void run(() => onAdvance(shipment))}
-        >
-          Advance to {CARGO_STATUS_LABEL[next]}
-        </Button>
+        <div className="space-y-2">
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || shipment.awaiting_stage_approval}
+            onClick={() => void run(() => onAdvance(shipment))}
+          >
+            Advance to {CARGO_STATUS_LABEL[next]}
+          </Button>
+          {shipment.awaiting_stage_approval ? (
+            <p className="text-[12px] text-muted">
+              Waiting for assigned collaborator to approve{' '}
+              {CARGO_STATUS_LABEL[shipment.status]} before advance.
+            </p>
+          ) : shipment.assignee_id ? (
+            <p className="text-[12px] text-muted">
+              Stage approved — you can advance.
+            </p>
+          ) : (
+            <p className="text-[12px] text-muted">
+              No assignee — admin may advance without a stage approval.
+            </p>
+          )}
+        </div>
+      ) : null}
+
+      {shipment.project_title || shipment.payment_id ? (
+        <p className="text-sm text-muted">
+          {shipment.project_title ? (
+            <span>Project · {shipment.project_title}</span>
+          ) : null}
+          {shipment.project_title && shipment.payment_id ? ' · ' : null}
+          {shipment.payment_id ? (
+            <span className="font-mono text-[12px]">
+              Payout {shipment.payment_id.slice(0, 8)}…
+            </span>
+          ) : null}
+        </p>
       ) : null}
 
       {canApprove ? (
         <Card padding="sm">
           <CardHeader
             title={`Approve ${CARGO_STATUS_LABEL[shipment.status]}`}
-            description="Logs your identity and timestamp for this stage."
+            description="Required before admin can advance this stage while you are assigned."
           />
           <label className="block space-y-1.5">
             <span className="ui-label">Note (optional)</span>

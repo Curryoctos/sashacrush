@@ -110,6 +110,17 @@ export function AdminProjectDetailPage() {
   })
 
   const confirmContribution = async (contributionId: string) => {
+    const row = (contributionsQuery.data ?? []).find((c) => c.id === contributionId)
+    if (!row) return
+    if (row.method === 'stripe') {
+      setMsg('Stripe contributions confirm via webhook only — do not confirm manually.')
+      return
+    }
+    const ok = window.confirm(
+      `Confirm ${row.method} contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nOnly confirm after funds are verified offline.`,
+    )
+    if (!ok) return
+
     setBusy(true)
     setMsg(null)
     const { error: err } = await supabase
@@ -121,6 +132,7 @@ export function AdminProjectDetailPage() {
       })
       .eq('id', contributionId)
       .eq('status', 'pending')
+      .neq('method', 'stripe')
     setBusy(false)
     if (err) {
       setMsg(err.message)
@@ -128,6 +140,39 @@ export function AdminProjectDetailPage() {
     }
     setMsg('Contribution confirmed. Raised total updated.')
     await refresh()
+    await queryClient.invalidateQueries({
+      queryKey: ['project-contributions', project?.id],
+    })
+  }
+
+  const rejectContribution = async (contributionId: string) => {
+    const row = (contributionsQuery.data ?? []).find((c) => c.id === contributionId)
+    if (!row || row.method === 'stripe') return
+    const reason =
+      window.prompt(
+        `Reject contribution ${row.reference} ($${Number(row.amount_usd).toFixed(2)})?\nOptional reason:`,
+        '',
+      ) ?? null
+    if (reason === null) return
+
+    setBusy(true)
+    setMsg(null)
+    const { error: err } = await supabase
+      .from('project_contributions')
+      .update({
+        status: 'rejected',
+        rejection_reason: reason.trim() || 'Rejected by admin',
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', contributionId)
+      .eq('status', 'pending')
+      .neq('method', 'stripe')
+    setBusy(false)
+    if (err) {
+      setMsg(err.message)
+      return
+    }
+    setMsg('Contribution rejected.')
     await queryClient.invalidateQueries({
       queryKey: ['project-contributions', project?.id],
     })
@@ -520,8 +565,9 @@ export function AdminProjectDetailPage() {
           <section className="ui-panel space-y-3 p-5 sm:p-6">
             <h2 className="ui-section-title">Inbound contributions</h2>
             <p className="ui-section-desc">
-              Card (Stripe) confirms via webhook. Wire / MoMo / crypto stay
-              pending until you confirm below — that updates raised funding.
+              Card (Stripe) confirms via webhook only. Wire / MoMo / crypto stay
+              pending until you verify funds offline, then confirm or reject —
+              confirm updates raised funding (not company capital).
             </p>
             {contributionsQuery.isLoading ? (
               <p className="text-[13px] text-muted">Loading…</p>
@@ -549,14 +595,29 @@ export function AdminProjectDetailPage() {
                     <div className="flex items-center gap-2">
                       <Badge tone={statusTone(row.status)}>{row.status}</Badge>
                       {row.status === 'pending' && row.method !== 'stripe' ? (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void confirmContribution(row.id)}
-                        >
-                          Confirm
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => void confirmContribution(row.id)}
+                          >
+                            Confirm offline
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            disabled={busy}
+                            onClick={() => void rejectContribution(row.id)}
+                          >
+                            Reject
+                          </Button>
+                        </>
+                      ) : null}
+                      {row.status === 'pending' && row.method === 'stripe' ? (
+                        <span className="text-[12px] text-muted">
+                          Awaiting Stripe webhook
+                        </span>
                       ) : null}
                     </div>
                   </li>

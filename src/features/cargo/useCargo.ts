@@ -69,9 +69,10 @@ export function useCargoShipments() {
       }
 
       const assigneeIds = [...new Set(rows.map((row) => row.assignee_id).filter(Boolean))] as string[]
+      const projectIds = [...new Set(rows.map((row) => row.project_id).filter(Boolean))] as string[]
       const shipmentIds = rows.map((row) => row.id)
 
-      const [{ data: agents }, { data: approvals }] = await Promise.all([
+      const [{ data: agents }, { data: approvals }, { data: projects }] = await Promise.all([
         assigneeIds.length
           ? supabase.from('users').select('id, full_name, email').in('id', assigneeIds)
           : Promise.resolve({ data: [] as AgentOption[] }),
@@ -79,10 +80,16 @@ export function useCargoShipments() {
           .from('cargo_approvals')
           .select('shipment_id, stage')
           .in('shipment_id', shipmentIds),
+        projectIds.length
+          ? supabase.from('projects').select('id, title').in('id', projectIds)
+          : Promise.resolve({ data: [] as Array<{ id: string; title: string }> }),
       ])
 
       const agentMap = new Map(
         ((agents ?? []) as AgentOption[]).map((agent) => [agent.id, agent]),
+      )
+      const projectMap = new Map(
+        (projects ?? []).map((project) => [project.id, project.title]),
       )
       const approvedByShipment = new Map<string, CargoStatus[]>()
       for (const row of approvals ?? []) {
@@ -93,11 +100,15 @@ export function useCargoShipments() {
 
       return rows.map((row) => {
         const agent = row.assignee_id ? agentMap.get(row.assignee_id) : null
+        const approved = approvedByShipment.get(row.id) ?? []
+        const stageApproved = approved.includes(row.status)
         return {
           ...row,
           assignee_name: agent?.full_name ?? null,
           assignee_email: agent?.email ?? null,
-          approved_stages: approvedByShipment.get(row.id) ?? [],
+          project_title: row.project_id ? projectMap.get(row.project_id) ?? null : null,
+          approved_stages: approved,
+          awaiting_stage_approval: Boolean(row.assignee_id) && !stageApproved,
         }
       })
     },
@@ -127,6 +138,8 @@ export function useCargoShipments() {
           description: input.description.trim(),
           expected_at: input.expectedAt,
           assignee_id: input.assigneeId || null,
+          project_id: input.projectId || null,
+          payment_id: input.paymentId || null,
           created_by: user.id,
           status: 'ordered',
         })
@@ -146,7 +159,7 @@ export function useCargoShipments() {
   )
 
   const advanceStatus = useCallback(
-    async (shipment: CargoShipment): Promise<void> => {
+    async (shipment: CargoShipmentWithMeta | CargoShipment): Promise<void> => {
       setActionError(null)
       if (user?.role !== 'admin') {
         throw new Error('Only admin can advance shipment status.')
@@ -155,11 +168,42 @@ export function useCargoShipments() {
       if (!next) {
         throw new Error('Shipment is already delivered.')
       }
+      const approvedStages =
+        'approved_stages' in shipment ? shipment.approved_stages : null
+      if (
+        shipment.assignee_id &&
+        approvedStages &&
+        !approvedStages.includes(shipment.status)
+      ) {
+        const message =
+          'Assigned collaborator must approve this stage before you can advance.'
+        setActionError(message)
+        throw new Error(message)
+      }
       const { error } = await supabase
         .from('cargo_shipments')
         .update({ status: next })
         .eq('id', shipment.id)
         .eq('status', shipment.status)
+      if (error) {
+        setActionError(error.message)
+        throw error
+      }
+      await refresh()
+    },
+    [refresh, user?.role],
+  )
+
+  const linkPayment = useCallback(
+    async (shipmentId: string, paymentId: string | null): Promise<void> => {
+      setActionError(null)
+      if (user?.role !== 'admin') {
+        throw new Error('Only admin can link a payout.')
+      }
+      const { error } = await supabase
+        .from('cargo_shipments')
+        .update({ payment_id: paymentId })
+        .eq('id', shipmentId)
       if (error) {
         setActionError(error.message)
         throw error
@@ -221,6 +265,7 @@ export function useCargoShipments() {
     createShipment,
     advanceStatus,
     assignAgent,
+    linkPayment,
     approveStage,
     refresh,
     isAdmin: user?.role === 'admin',

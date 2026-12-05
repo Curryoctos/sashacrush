@@ -45,12 +45,13 @@ Community board tables are intentionally public-read for registered community UX
 
 | Table | Admin | Agent | Executive | Seller |
 |-------|-------|-------|-----------|--------|
-| payments | R/W | R | — | — |
+| payments | R/W | R related deals only (invested / docs / project participant) | — | — |
 | investments | R/W | own R/W (Stripe rules) | — | — |
 | transactions_crypto | R/W | — | — | — |
 | audit_log | R | R | — | — |
 | media_videos | R/W | — | R | — |
-| cargo_* | R/W | assigned R (+ uploads) | — | — |
+| cargo_* | R/W (+ optional project/payment link; advance gated on assignee approval) | assigned R (+ uploads / stage approve) | — | — |
+| receipts | R | R related deals only | — | own |
 | suggestions | R/W | R + insert | R | — |
 | land_records | R/W | R/W | via RPC | own only |
 | documents | R/W (not signed overwrite) | R/W (not signed) | assigned | assigned |

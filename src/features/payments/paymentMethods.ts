@@ -1,12 +1,13 @@
 import type { MobileMoneyNetwork } from '@/features/payments/validation'
 import type { PaymentMethod } from '@/types/database'
 
-export type PaymentChoice = 'stripe' | 'mtn' | 'airtel' | 'manual' | 'crypto'
+/** Active payout choices in the admin checkout UI (no Stripe card payout). */
+export type PaymentChoice = 'mtn' | 'airtel' | 'manual' | 'crypto'
 
 /** Methods that call initiate-gateway-payment (Flutterwave MoMo payout). */
 export const GATEWAY_PAYOUT_METHODS = new Set<PaymentMethod>(['flutterwave'])
 
-/** @deprecated Use GATEWAY_PAYOUT_METHODS — Stripe checkout collect-in is retired. */
+/** @deprecated Use GATEWAY_PAYOUT_METHODS. */
 export const GATEWAY_METHODS = GATEWAY_PAYOUT_METHODS
 
 export function paymentDetails(choice: PaymentChoice): {
@@ -29,7 +30,7 @@ export function paymentMethodLabel(
   network: MobileMoneyNetwork | null | undefined,
 ): string {
   if (method === 'stripe') {
-    return 'Card · Stripe (retired)'
+    return 'Card · Stripe (legacy row)'
   }
   if (method === 'flutterwave' && network === 'mtn') {
     return 'MTN MoMo payout'
@@ -60,8 +61,6 @@ export function checkoutCtaLabel(choice: PaymentChoice, amountUsd: number | null
       : null
 
   switch (choice) {
-    case 'stripe':
-      return 'Card payouts not available'
     case 'mtn':
       return amount ? `Pay out ${amount} via MTN MoMo` : 'Send MTN MoMo payout'
     case 'airtel':
@@ -75,8 +74,6 @@ export function checkoutCtaLabel(choice: PaymentChoice, amountUsd: number | null
 
 export function checkoutProviderHint(choice: PaymentChoice): string {
   switch (choice) {
-    case 'stripe':
-      return 'Card payouts to sellers are not enabled. Use MoMo or manual transfer.'
     case 'mtn':
       return 'Sends UGX from the company Flutterwave balance to the seller’s MTN MoMo wallet.'
     case 'airtel':

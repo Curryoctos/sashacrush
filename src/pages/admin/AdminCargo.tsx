@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
@@ -9,6 +10,7 @@ import {
   notifySuccess,
 } from '@/features/notifications/useNotifications'
 import { formatSupabaseError } from '@/lib/supabase-errors'
+import { supabase } from '@/lib/supabase'
 
 export function AdminCargoPage() {
   const agentsQuery = useCargoAgents()
@@ -21,12 +23,26 @@ export function AdminCargoPage() {
     assignAgent,
   } = useCargoShipments()
 
+  const projectsQuery = useQuery({
+    queryKey: ['cargo-project-options'],
+    queryFn: async () => {
+      const { data, error: queryError } = await supabase
+        .from('projects')
+        .select('id, title, type, status')
+        .neq('status', 'cancelled')
+        .order('title', { ascending: true })
+      if (queryError) throw queryError
+      return data ?? []
+    },
+  })
+
   const [showCreate, setShowCreate] = useState(false)
   const [origin, setOrigin] = useState('Shenzhen, China')
   const [destination, setDestination] = useState('Nebraska, USA')
   const [description, setDescription] = useState('')
   const [expectedAt, setExpectedAt] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
+  const [projectId, setProjectId] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -41,9 +57,11 @@ export function AdminCargoPage() {
         description,
         expectedAt,
         assigneeId: assigneeId || null,
+        projectId: projectId || null,
       })
       notifySuccess('Shipment created.')
       setDescription('')
+      setProjectId('')
       setShowCreate(false)
     } catch (err) {
       const message =
@@ -62,7 +80,7 @@ export function AdminCargoPage() {
         backLabel="Pipeline"
         eyebrow="CurryOctos"
         title="Cargo & imports"
-        description="Track China→USA machine shipments and collaborator approvals."
+        description="Track China→USA machine shipments. Link a funding project when this cargo is paid from the portal; assigned agents must approve a stage before you advance."
         actions={
           <Button type="button" onClick={() => setShowCreate((open) => !open)}>
             {showCreate ? 'Close' : 'New shipment'}
@@ -74,7 +92,7 @@ export function AdminCargoPage() {
         <Card>
           <CardHeader
             title="New shipment"
-            description="Origin, destination, cargo description, and expected arrival."
+            description="Origin, destination, cargo description, expected arrival, and optional project link."
           />
           <form
             className="space-y-5"
@@ -156,9 +174,41 @@ export function AdminCargoPage() {
                   ))}
                 </select>
                 <p className="ui-hint">
-                  Optional — agent can approve stages and upload docs.
+                  Optional — assigned agent must approve each stage before
+                  advance, and can upload docs.
                 </p>
               </div>
+            </div>
+            <div className="ui-field">
+              <label htmlFor="cargo-project" className="ui-label">
+                Linked project (optional)
+              </label>
+              <select
+                id="cargo-project"
+                className="ui-input"
+                value={projectId}
+                disabled={busy || projectsQuery.isLoading}
+                onChange={(event) => setProjectId(event.target.value)}
+              >
+                <option value="">No project link</option>
+                {(projectsQuery.data ?? [])
+                  .slice()
+                  .sort((a, b) => {
+                    const aCargo = a.type === 'cargo_import' ? 0 : 1
+                    const bCargo = b.type === 'cargo_import' ? 0 : 1
+                    return aCargo - bCargo
+                  })
+                  .map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.title}
+                      {project.type === 'cargo_import' ? ' · cargo import' : ''}
+                    </option>
+                  ))}
+              </select>
+              <p className="ui-hint">
+                Prefer a cargo_import project so fundraising and this shipment
+                stay tied together. Link a seller payout later from Finance.
+              </p>
             </div>
             {formError ? (
               <p className="ui-alert-danger" role="alert">

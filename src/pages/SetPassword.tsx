@@ -101,7 +101,8 @@ export function SetPasswordPage() {
             Set your password
           </h1>
           <p className="mt-2 text-[13px] text-muted">
-            Choose a password for <span className="text-ink">{user.email}</span>,
+            Choose a password for{' '}
+            <span className="text-ink">{user?.email ?? 'your account'}</span>,
             then sign in with it.
           </p>
 

@@ -40,6 +40,8 @@ export interface CargoShipment {
   expected_at: string
   status: CargoStatus
   assignee_id: string | null
+  project_id: string | null
+  payment_id: string | null
   created_by: string
   created_at: string
   updated_at: string
@@ -48,7 +50,10 @@ export interface CargoShipment {
 export interface CargoShipmentWithMeta extends CargoShipment {
   assignee_name: string | null
   assignee_email: string | null
+  project_title: string | null
   approved_stages: CargoStatus[]
+  /** True when assignee must approve current stage before admin can advance. */
+  awaiting_stage_approval: boolean
 }
 
 export interface CargoDocument {
@@ -73,7 +78,7 @@ export interface CargoApproval {
 }
 
 export const CARGO_SHIPMENT_COLUMNS =
-  'id, origin, destination, description, expected_at, status, assignee_id, created_by, created_at, updated_at'
+  'id, origin, destination, description, expected_at, status, assignee_id, project_id, payment_id, created_by, created_at, updated_at'
 
 export const CARGO_DOCUMENT_COLUMNS =
   'id, shipment_id, uploader_id, title, file_path, mime_type, size_bytes, created_at'

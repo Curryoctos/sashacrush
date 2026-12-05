@@ -1122,6 +1122,8 @@ export interface Database {
           expected_at: string
           status: 'ordered' | 'in_transit' | 'at_port' | 'cleared' | 'delivered'
           assignee_id: string | null
+          project_id: string | null
+          payment_id: string | null
           created_by: string
           created_at: string
           updated_at: string
@@ -1134,6 +1136,8 @@ export interface Database {
           expected_at: string
           status?: 'ordered' | 'in_transit' | 'at_port' | 'cleared' | 'delivered'
           assignee_id?: string | null
+          project_id?: string | null
+          payment_id?: string | null
           created_by: string
           created_at?: string
           updated_at?: string
@@ -1146,6 +1150,8 @@ export interface Database {
           expected_at?: string
           status?: 'ordered' | 'in_transit' | 'at_port' | 'cleared' | 'delivered'
           assignee_id?: string | null
+          project_id?: string | null
+          payment_id?: string | null
           created_by?: string
           created_at?: string
           updated_at?: string

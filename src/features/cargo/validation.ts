@@ -11,6 +11,8 @@ export interface CreateCargoShipmentInput {
   description: string
   expectedAt: string
   assigneeId?: string | null
+  projectId?: string | null
+  paymentId?: string | null
 }
 
 export function validateCreateCargoShipment(input: CreateCargoShipmentInput): string | null {
