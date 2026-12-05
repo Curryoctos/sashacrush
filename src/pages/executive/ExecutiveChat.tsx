@@ -1,15 +1,21 @@
-import { PageBackLink, PageHeader } from '@/components/ui/PageHeader'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { ChatWindow } from '@/features/chat/components/ChatWindow'
 
 export function ExecutiveChatPage() {
   return (
-    <div className="ui-page max-w-4xl">
-      <div>
-        <PageBackLink to="/executive/dashboard" label="Executive Dashboard" />
-        <PageHeader className="mt-3" title="Executive Communications" />
-      </div>
+    <div className="ui-page">
+      <PageHeader
+        backTo="/executive/dashboard"
+        backLabel="Dashboard"
+        title="Executive Communications"
+        description="Private Admin ↔ Executive conversations (agents and sellers cannot see them). Supports text, voice notes, gallery photos, and documents."
+      />
 
-      <ChatWindow landId={null} channel="executive_channel" />
+      <ChatWindow
+        landId={null}
+        channel="executive_channel"
+        contextLabel="Executive channel"
+      />
     </div>
   )
 }

@@ -14,6 +14,12 @@ interface UserDetailDrawerProps {
   onToggleActive: () => void
   onSendAccess: () => void
   onSaveName: (fullName: string) => void
+  onIssueTempPassword?: () => void
+  onSetSellerPasscode?: (passcode: string) => void
+  /** Admin recovery only — clears PIN so the agent can set a new one. */
+  onClearAgentPin?: () => void
+  oneTimeSecret?: string | null
+  oneTimeExpiresAt?: string | null
 }
 
 function formatWhen(value: string): string {
@@ -32,6 +38,11 @@ export function UserDetailDrawer({
   onToggleActive,
   onSendAccess,
   onSaveName,
+  onIssueTempPassword,
+  onSetSellerPasscode,
+  onClearAgentPin,
+  oneTimeSecret = null,
+  oneTimeExpiresAt = null,
 }: UserDetailDrawerProps) {
   if (!user) {
     return null
@@ -57,6 +68,17 @@ export function UserDetailDrawer({
           >
             {user.role === 'seller' ? 'Send magic link' : 'Send password reset'}
           </Button>
+          {onIssueTempPassword ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={busy || !user.is_active}
+              onClick={onIssueTempPassword}
+            >
+              One-time temp password
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="sm"
@@ -82,8 +104,8 @@ export function UserDetailDrawer({
                   key={role}
                   className={
                     active
-                      ? 'rounded-md bg-brand-700 px-2.5 py-1 text-xs font-medium text-white'
-                      : 'rounded-md border border-border bg-white px-2.5 py-1 text-xs text-muted'
+                      ? 'rounded-lg bg-ink px-2.5 py-1 text-xs font-medium text-ink-inverse'
+                      : 'rounded-md border border-border bg-surface-elevated px-2.5 py-1 text-xs text-muted'
                   }
                 >
                   {USER_ROLE_LABELS[role]}
@@ -153,6 +175,80 @@ export function UserDetailDrawer({
             </p>
           ) : null}
         </section>
+
+        {oneTimeSecret ? (
+          <section className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+            <p className="font-medium text-ink">Show once — copy now</p>
+            <p className="mt-1 break-all font-mono text-[13px]">{oneTimeSecret}</p>
+            <p className="mt-2 text-[12px] text-muted">
+              Not stored in plain text. Closing this drawer clears it from the
+              screen. The user must set a new password after signing in
+              {oneTimeExpiresAt
+                ? ` · expires ${formatWhen(oneTimeExpiresAt)}`
+                : ' · expires in 24 hours'}
+              .
+            </p>
+          </section>
+        ) : null}
+
+        {user.role === 'seller' && onSetSellerPasscode ? (
+          <section>
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              Seller passcode
+            </h3>
+            <p className="mt-1 text-[12px] text-muted">
+              Simple sign-in code for sellers who prefer not to use email links.
+            </p>
+            <form
+              className="mt-3 flex flex-wrap gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                const form = event.currentTarget
+                const input = form.elements.namedItem('passcode') as HTMLInputElement
+                const value = input.value.trim()
+                if (value) {
+                  onSetSellerPasscode(value)
+                  form.reset()
+                }
+              }}
+            >
+              <input
+                name="passcode"
+                className="ui-input min-w-[10rem] flex-1"
+                type="text"
+                minLength={4}
+                required
+                placeholder="New passcode"
+                disabled={busy || !user.is_active}
+              />
+              <Button type="submit" size="sm" disabled={busy || !user.is_active}>
+                Save passcode
+              </Button>
+            </form>
+          </section>
+        ) : null}
+
+        {user.role === 'agent' && onClearAgentPin ? (
+          <section>
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
+              Agent PIN
+            </h3>
+            <p className="mt-1 text-[12px] text-muted">
+              Agents set their own quick PIN from Account → Quick PIN. You can
+              only clear it here so they can create a new one.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              disabled={busy || !user.is_active}
+              onClick={onClearAgentPin}
+            >
+              Clear PIN
+            </Button>
+          </section>
+        ) : null}
       </div>
     </Drawer>
   )

@@ -2,6 +2,12 @@ import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AuthContext, type AuthContextValue } from '@/contexts/auth-context'
+import {
+  clearPasswordRecovery,
+  markPasswordRecovery,
+  readRecoveryFlag,
+} from '@/lib/authCallback'
+import { invokeEdgeFunction } from '@/lib/invokeEdgeFunction'
 import { supabase } from '@/lib/supabase'
 import type { AuthUser, UserRole } from '@/types'
 
@@ -12,7 +18,9 @@ interface AuthProviderProps {
 async function fetchProfile(session: Session): Promise<AuthUser | null> {
   const { data, error } = await supabase
     .from('users')
-    .select('id, email, role, is_active')
+    .select(
+      'id, email, role, is_active, must_reset_password, temp_password_expires_at',
+    )
     .eq('id', session.user.id)
     .single()
 
@@ -28,7 +36,16 @@ async function fetchProfile(session: Session): Promise<AuthUser | null> {
     id: data.id,
     email: data.email,
     role: data.role as UserRole,
+    mustResetPassword: data.must_reset_password === true,
+    tempPasswordExpiresAt: data.temp_password_expires_at ?? null,
   }
+}
+
+function tempPasswordExpired(profile: AuthUser): boolean {
+  if (!profile.mustResetPassword || !profile.tempPasswordExpiresAt) {
+    return false
+  }
+  return new Date(profile.tempPasswordExpiresAt).getTime() < Date.now()
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -36,6 +53,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [authReady, setAuthReady] = useState(false)
+  const [needsPasswordSetup, setNeedsPasswordSetup] = useState(readRecoveryFlag)
 
   // Listen for session changes — must stay synchronous (no await / Supabase calls here).
   // Async work inside onAuthStateChange deadlocks signInWithPassword and getSession.
@@ -52,7 +70,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        markPasswordRecovery()
+        setNeedsPasswordSetup(true)
+      }
+      if (event === 'SIGNED_IN' && readRecoveryFlag()) {
+        setNeedsPasswordSetup(true)
+      }
+      if (event === 'SIGNED_OUT') {
+        // Email-link flows call local signOut before swapping sessions.
+        // Only clear recovery when the flag is already gone (explicit signOut /
+        // successful password update clears it before this event).
+        setNeedsPasswordSetup(readRecoveryFlag())
+      }
       setSession(nextSession)
       setAuthReady(true)
     })
@@ -91,8 +122,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (!profile) {
         await supabase.auth.signOut()
         setUser(null)
+      } else if (tempPasswordExpired(profile)) {
+        await supabase.auth.signOut()
+        setUser(null)
+        setNeedsPasswordSetup(false)
       } else {
         setUser(profile)
+        if (profile.mustResetPassword || readRecoveryFlag()) {
+          markPasswordRecovery()
+          setNeedsPasswordSetup(true)
+        }
       }
 
       setIsLoading(false)
@@ -125,8 +164,60 @@ export function AuthProvider({ children }: AuthProviderProps) {
       )
     }
 
+    if (tempPasswordExpired(profile)) {
+      await supabase.auth.signOut()
+      throw new Error(
+        'Temporary password expired. Ask an administrator to issue a new one.',
+      )
+    }
+
     setSession(data.session)
     setUser(profile)
+    if (profile.mustResetPassword) {
+      markPasswordRecovery()
+      setNeedsPasswordSetup(true)
+    }
+    setIsLoading(false)
+    return profile
+  }, [])
+
+  const signInWithPin = useCallback(async (email: string, pin: string) => {
+    await supabase.auth.signOut({ scope: 'local' })
+
+    const result = await invokeEdgeFunction<{
+      token_hash?: string
+      type?: string
+    }>('sign-in-with-pin', { email: email.trim().toLowerCase(), pin }, 'PIN sign-in failed.')
+
+    if (!result.token_hash) {
+      throw new Error('PIN sign-in did not return a session token.')
+    }
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      token_hash: result.token_hash,
+      type: 'magiclink',
+    })
+
+    if (error) {
+      throw error
+    }
+
+    if (!data.session) {
+      throw new Error('PIN sign-in succeeded but no session was returned.')
+    }
+
+    const profile = await fetchProfile(data.session)
+    if (!profile || profile.role !== 'agent') {
+      await supabase.auth.signOut()
+      throw new Error('PIN sign-in is for agent accounts only.')
+    }
+
+    setSession(data.session)
+    setUser(profile)
+    if (profile.mustResetPassword) {
+      markPasswordRecovery()
+      setNeedsPasswordSetup(true)
+    }
     setIsLoading(false)
     return profile
   }, [])
@@ -136,29 +227,38 @@ export function AuthProvider({ children }: AuthProviderProps) {
     if (error) {
       throw error
     }
+    clearPasswordRecovery()
+    setNeedsPasswordSetup(false)
     setSession(null)
     setUser(null)
   }, [])
 
   const signInWithMagicLink = useCallback(async (email: string) => {
-    const { data, error } = await supabase.functions.invoke('request-seller-magic-link', {
-      body: { email: email.trim().toLowerCase() },
+    await invokeEdgeFunction(
+      'request-seller-magic-link',
+      { email: email.trim().toLowerCase() },
+      'Could not send magic link.',
+    )
+  }, [])
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const redirectTo = `${window.location.origin}/auth/callback`
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo,
     })
-
-    if (data && typeof data === 'object' && 'error' in data && data.error) {
-      throw new Error(String(data.error))
-    }
-
     if (error) {
-      const contextBody =
-        error && typeof error === 'object' && 'context' in error
-          ? (error as { context?: { body?: unknown } }).context?.body
-          : undefined
-      if (contextBody && typeof contextBody === 'object' && 'error' in contextBody) {
-        throw new Error(String((contextBody as { error: unknown }).error))
-      }
-      throw new Error(error.message || 'Could not request magic link.')
+      throw error
     }
+  }, [])
+
+  const updatePassword = useCallback(async (password: string) => {
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) {
+      throw error
+    }
+    await supabase.rpc('clear_own_must_reset_password')
+    clearPasswordRecovery()
+    setNeedsPasswordSetup(false)
   }, [])
 
   const value = useMemo<AuthContextValue>(
@@ -166,11 +266,25 @@ export function AuthProvider({ children }: AuthProviderProps) {
       user,
       role: user?.role ?? null,
       isLoading,
+      needsPasswordSetup,
       signIn,
+      signInWithPin,
       signOut,
       signInWithMagicLink,
+      requestPasswordReset,
+      updatePassword,
     }),
-    [user, isLoading, signIn, signOut, signInWithMagicLink],
+    [
+      user,
+      isLoading,
+      needsPasswordSetup,
+      signIn,
+      signInWithPin,
+      signOut,
+      signInWithMagicLink,
+      requestPasswordReset,
+      updatePassword,
+    ],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
