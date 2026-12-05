@@ -8,17 +8,30 @@ import { useAuth } from '@/hooks/useAuth'
 import { ROLE_DASHBOARD_PATH } from '@/types'
 
 type LoginMode = 'staff' | 'seller'
+type StaffPanel = 'signin' | 'forgot' | 'pin'
 
 export function LoginPage() {
   const navigate = useNavigate()
-  const { user, isLoading, needsPasswordSetup, signIn, signInWithMagicLink } =
-    useAuth()
+  const {
+    user,
+    isLoading,
+    needsPasswordSetup,
+    signIn,
+    signInWithPin,
+    signInWithMagicLink,
+    requestPasswordReset,
+  } = useAuth()
   const [mode, setMode] = useState<LoginMode>('staff')
+  const [staffPanel, setStaffPanel] = useState<StaffPanel>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [passcode, setPasscode] = useState('')
+  const [pin, setPin] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [magicLinkSent, setMagicLinkSent] = useState(false)
+  const [resetSent, setResetSent] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [sellerMethod, setSellerMethod] = useState<'magic' | 'passcode'>('magic')
 
   if (!isLoading && needsPasswordSetup) {
     return <Navigate to="/set-password" replace />
@@ -35,6 +48,10 @@ export function LoginPage() {
 
     try {
       const profile = await signIn(email.trim(), password)
+      if (profile.mustResetPassword) {
+        navigate('/set-password', { replace: true })
+        return
+      }
       navigate(ROLE_DASHBOARD_PATH[profile.role], { replace: true })
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign-in failed.'
@@ -53,7 +70,41 @@ export function LoginPage() {
     }
   }
 
-  const handleSellerSubmit = async (event: FormEvent) => {
+  const handleForgotSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    setSubmitting(true)
+    try {
+      await requestPasswordReset(email.trim())
+      setResetSent(true)
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Could not send password reset email.',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handlePinSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    setSubmitting(true)
+    try {
+      const profile = await signInWithPin(email.trim(), pin.trim())
+      if (profile.mustResetPassword) {
+        navigate('/set-password', { replace: true })
+        return
+      }
+      navigate(ROLE_DASHBOARD_PATH[profile.role], { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'PIN sign-in failed.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleSellerMagicSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setError(null)
     setSubmitting(true)
@@ -70,11 +121,29 @@ export function LoginPage() {
         message.includes('Could not reach the server')
       ) {
         setError(
-          'Cannot reach the sign-in service. Hard-refresh this page (clear site data / unregister the service worker) and try again. If it continues, the live app may be pointed at the wrong Supabase project.',
+          'Cannot reach the sign-in service. Hard-refresh this page (clear site data / unregister the service worker) and try again.',
         )
       } else {
         setError(message)
       }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleSellerPasscodeSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    setError(null)
+    setSubmitting(true)
+    try {
+      const profile = await signIn(email.trim(), passcode)
+      if (profile.role !== 'seller') {
+        setError('This passcode sign-in is for seller accounts only.')
+        return
+      }
+      navigate(ROLE_DASHBOARD_PATH[profile.role], { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Passcode sign-in failed.')
     } finally {
       setSubmitting(false)
     }
@@ -115,8 +184,10 @@ export function LoginPage() {
                 aria-selected={mode === 'staff'}
                 onClick={() => {
                   setMode('staff')
+                  setStaffPanel('signin')
                   setError(null)
                   setMagicLinkSent(false)
+                  setResetSent(false)
                 }}
                 className={`ui-segment-item ${
                   mode === 'staff'
@@ -134,7 +205,9 @@ export function LoginPage() {
                   setMode('seller')
                   setError(null)
                   setMagicLinkSent(false)
+                  setResetSent(false)
                   setPassword('')
+                  setPasscode('')
                 }}
                 className={`ui-segment-item ${
                   mode === 'seller'
@@ -146,7 +219,7 @@ export function LoginPage() {
               </button>
             </div>
 
-            {mode === 'staff' ? (
+            {mode === 'staff' && staffPanel === 'signin' && (
               <form onSubmit={handleStaffSubmit} className="mt-5 space-y-4">
                 <div className="ui-field">
                   <label htmlFor="email" className="ui-label">
@@ -184,46 +257,259 @@ export function LoginPage() {
                 >
                   {submitting ? 'Signing in…' : 'Continue'}
                 </Button>
+                <div className="flex flex-wrap gap-x-3 gap-y-1">
+                  <button
+                    type="button"
+                    className="text-[13px] font-medium text-brand hover:underline"
+                    onClick={() => {
+                      setStaffPanel('forgot')
+                      setError(null)
+                      setResetSent(false)
+                    }}
+                  >
+                    Forgot password?
+                  </button>
+                  <button
+                    type="button"
+                    className="text-[13px] font-medium text-brand hover:underline"
+                    onClick={() => {
+                      setStaffPanel('pin')
+                      setError(null)
+                      setPin('')
+                    }}
+                  >
+                    Agent PIN
+                  </button>
+                </div>
               </form>
-            ) : (
-              <form onSubmit={handleSellerSubmit} className="mt-5 space-y-4">
+            )}
+
+            {mode === 'staff' && staffPanel === 'pin' && (
+              <form onSubmit={handlePinSubmit} className="mt-5 space-y-4">
                 <p className="ui-hint">
-                  We’ll email you a one-time sign-in link.
+                  Agents can use a quick PIN set by an administrator. Full
+                  password still works.
                 </p>
                 <div className="ui-field">
-                  <label htmlFor="seller-email" className="ui-label">
+                  <label htmlFor="pin-email" className="ui-label">
                     Email
                   </label>
                   <input
-                    id="seller-email"
+                    id="pin-email"
                     type="email"
                     autoComplete="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="ui-input"
-                    placeholder="seller@example.com"
+                    placeholder="agent@company.com"
+                  />
+                </div>
+                <div className="ui-field">
+                  <label htmlFor="agent-pin" className="ui-label">
+                    PIN
+                  </label>
+                  <PasswordInput
+                    id="agent-pin"
+                    autoComplete="one-time-code"
+                    required
+                    value={pin}
+                    onChange={(e) => setPin(e.target.value)}
+                    placeholder="••••"
+                    inputMode="numeric"
                   />
                 </div>
                 <Button
                   type="submit"
-                  disabled={submitting || magicLinkSent}
+                  disabled={submitting}
                   className="w-full"
                   size="lg"
                 >
-                  {magicLinkSent
-                    ? 'Link sent — check your email'
+                  {submitting ? 'Signing in…' : 'Continue with PIN'}
+                </Button>
+                <button
+                  type="button"
+                  className="text-[13px] font-medium text-brand hover:underline"
+                  onClick={() => {
+                    setStaffPanel('signin')
+                    setError(null)
+                  }}
+                >
+                  Back to password
+                </button>
+              </form>
+            )}
+
+            {mode === 'staff' && staffPanel === 'forgot' && (
+              <form onSubmit={handleForgotSubmit} className="mt-5 space-y-4">
+                <p className="ui-hint">
+                  We’ll email a reset link. It opens the set-password page and
+                  replaces any older session in this browser.
+                </p>
+                <div className="ui-field">
+                  <label htmlFor="reset-email" className="ui-label">
+                    Email
+                  </label>
+                  <input
+                    id="reset-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="ui-input"
+                    placeholder="you@company.com"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  disabled={submitting || resetSent}
+                  className="w-full"
+                  size="lg"
+                >
+                  {resetSent
+                    ? 'Reset email sent'
                     : submitting
                       ? 'Sending…'
-                      : 'Send magic link'}
+                      : 'Send reset link'}
                 </Button>
-                {magicLinkSent && (
+                {resetSent && (
                   <p className="ui-alert-success">
-                    If this email is registered as a seller, a sign-in link is
-                    on the way.
+                    If that account exists, a password reset email is on the way.
                   </p>
                 )}
+                <button
+                  type="button"
+                  className="text-[13px] font-medium text-brand hover:underline"
+                  onClick={() => {
+                    setStaffPanel('signin')
+                    setError(null)
+                  }}
+                >
+                  Back to sign in
+                </button>
               </form>
+            )}
+
+            {mode === 'seller' && (
+              <div className="mt-5 space-y-4">
+                <div className="flex gap-2 text-[12px]">
+                  <button
+                    type="button"
+                    className={
+                      sellerMethod === 'magic'
+                        ? 'font-medium text-ink'
+                        : 'text-muted hover:text-ink'
+                    }
+                    onClick={() => {
+                      setSellerMethod('magic')
+                      setError(null)
+                    }}
+                  >
+                    Magic link
+                  </button>
+                  <span className="text-muted">·</span>
+                  <button
+                    type="button"
+                    className={
+                      sellerMethod === 'passcode'
+                        ? 'font-medium text-ink'
+                        : 'text-muted hover:text-ink'
+                    }
+                    onClick={() => {
+                      setSellerMethod('passcode')
+                      setError(null)
+                      setMagicLinkSent(false)
+                    }}
+                  >
+                    Passcode
+                  </button>
+                </div>
+
+                {sellerMethod === 'magic' ? (
+                  <form onSubmit={handleSellerMagicSubmit} className="space-y-4">
+                    <p className="ui-hint">
+                      We’ll email you a one-time sign-in link.
+                    </p>
+                    <div className="ui-field">
+                      <label htmlFor="seller-email" className="ui-label">
+                        Email
+                      </label>
+                      <input
+                        id="seller-email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="ui-input"
+                        placeholder="seller@example.com"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      disabled={submitting || magicLinkSent}
+                      className="w-full"
+                      size="lg"
+                    >
+                      {magicLinkSent
+                        ? 'Link sent — check your email'
+                        : submitting
+                          ? 'Sending…'
+                          : 'Send magic link'}
+                    </Button>
+                    {magicLinkSent && (
+                      <p className="ui-alert-success">
+                        If this email is registered as a seller, a sign-in link is
+                        on the way.
+                      </p>
+                    )}
+                  </form>
+                ) : (
+                  <form onSubmit={handleSellerPasscodeSubmit} className="space-y-4">
+                    <p className="ui-hint">
+                      Use the passcode your administrator set for this seller
+                      account.
+                    </p>
+                    <div className="ui-field">
+                      <label htmlFor="seller-passcode-email" className="ui-label">
+                        Email
+                      </label>
+                      <input
+                        id="seller-passcode-email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="ui-input"
+                        placeholder="seller@example.com"
+                      />
+                    </div>
+                    <div className="ui-field">
+                      <label htmlFor="seller-passcode" className="ui-label">
+                        Passcode
+                      </label>
+                      <PasswordInput
+                        id="seller-passcode"
+                        autoComplete="current-password"
+                        required
+                        value={passcode}
+                        onChange={(e) => setPasscode(e.target.value)}
+                        placeholder="••••••••"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      disabled={submitting}
+                      className="w-full"
+                      size="lg"
+                    >
+                      {submitting ? 'Signing in…' : 'Continue with passcode'}
+                    </Button>
+                  </form>
+                )}
+              </div>
             )}
 
             {error && (

@@ -6,15 +6,22 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  applyBrandTheme,
   applyThemePreference,
+  DEFAULT_ACCENT_HEX,
+  DEFAULT_BRAND_HEX,
   readThemePreference,
   storeThemePreference,
+  type BrandThemeColors,
   type ThemePreference,
 } from '@/lib/theme'
+import { supabase } from '@/lib/supabase'
 
 interface ThemeContextValue {
   preference: ThemePreference
   setPreference: (preference: ThemePreference) => void
+  brand: BrandThemeColors
+  refreshBrand: () => Promise<void>
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
@@ -23,6 +30,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<ThemePreference>(() =>
     readThemePreference(),
   )
+  const [brand, setBrand] = useState<BrandThemeColors>({
+    brandHex: DEFAULT_BRAND_HEX,
+    accentHex: DEFAULT_ACCENT_HEX,
+  })
 
   useEffect(() => {
     applyThemePreference(preference)
@@ -38,12 +49,34 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener('change', onChange)
   }, [preference])
 
+  const refreshBrand = async () => {
+    const { data } = await supabase
+      .from('app_brand_theme')
+      .select('brand_hex, accent_hex')
+      .eq('id', 1)
+      .maybeSingle()
+
+    const next: BrandThemeColors = {
+      brandHex: data?.brand_hex ?? DEFAULT_BRAND_HEX,
+      accentHex: data?.accent_hex ?? DEFAULT_ACCENT_HEX,
+    }
+    setBrand(next)
+    applyBrandTheme(next)
+  }
+
+  useEffect(() => {
+    applyBrandTheme(brand)
+    void refreshBrand()
+  }, [])
+
   const setPreference = (next: ThemePreference) => {
     setPreferenceState(next)
   }
 
   return (
-    <ThemeContext.Provider value={{ preference, setPreference }}>
+    <ThemeContext.Provider
+      value={{ preference, setPreference, brand, refreshBrand }}
+    >
       {children}
     </ThemeContext.Provider>
   )

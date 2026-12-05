@@ -12,6 +12,7 @@ FUNCTIONS=(
   notify-seller-message
   notify-admin-message
   request-seller-magic-link
+  sign-in-with-pin
   admin-manage-users
   confirm-payment
   initiate-gateway-payment

@@ -94,6 +94,8 @@ export interface Database {
           role: UserRole
           full_name: string | null
           is_active: boolean
+          must_reset_password: boolean
+          agent_pin_hash: string | null
           created_at: string
           updated_at: string
         }
@@ -103,6 +105,8 @@ export interface Database {
           role: UserRole
           full_name?: string | null
           is_active?: boolean
+          must_reset_password?: boolean
+          agent_pin_hash?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -112,8 +116,34 @@ export interface Database {
           role?: UserRole
           full_name?: string | null
           is_active?: boolean
+          must_reset_password?: boolean
+          agent_pin_hash?: string | null
           created_at?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      app_brand_theme: {
+        Row: {
+          id: number
+          brand_hex: string
+          accent_hex: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: number
+          brand_hex?: string
+          accent_hex?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: number
+          brand_hex?: string
+          accent_hex?: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -1287,6 +1317,18 @@ export interface Database {
       analytics_portfolio_snapshot: {
         Args: Record<string, never>
         Returns: Json
+      }
+      set_agent_pin: {
+        Args: { p_user_id: string; p_pin: string }
+        Returns: undefined
+      }
+      verify_agent_pin: {
+        Args: { p_email: string; p_pin: string }
+        Returns: string | null
+      }
+      clear_own_must_reset_password: {
+        Args: Record<string, never>
+        Returns: undefined
       }
       executive_deal_summaries: {
         Args: Record<string, never>

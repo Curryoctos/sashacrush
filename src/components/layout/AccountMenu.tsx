@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Check,
   ChevronRight,
   Contrast,
   LogOut,
   MoreHorizontal,
+  Palette,
 } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { cn } from '@/lib/cn'
@@ -16,6 +18,7 @@ import {
 interface AccountMenuProps {
   portal: string
   email: string | null
+  isAdmin?: boolean
   onSignOut?: () => void
 }
 
@@ -35,11 +38,29 @@ function displayNameFromEmail(email: string | null): string {
   return local.replace(/[._-]+/g, ' ')
 }
 
-export function AccountMenu({ portal, email, onSignOut }: AccountMenuProps) {
+export function AccountMenu({
+  portal,
+  email,
+  isAdmin = false,
+  onSignOut,
+}: AccountMenuProps) {
   const { preference, setPreference } = useTheme()
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+
+  // Non-admins only get light/dark; admin may still use system locally.
+  const appearanceOptions: ThemePreference[] = isAdmin
+    ? ['light', 'dark', 'system']
+    : ['light', 'dark']
+
+  useEffect(() => {
+    if (!isAdmin && preference === 'system') {
+      setPreference('light')
+    }
+    // Coerce once when a non-admin still has a leftover system preference.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on role/preference gate
+  }, [isAdmin])
 
   useEffect(() => {
     if (!open) {
@@ -128,7 +149,7 @@ export function AccountMenu({ portal, email, onSignOut }: AccountMenuProps) {
               <Contrast className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
               <span className="flex-1">Appearance</span>
               <span className="text-[12px] text-muted">
-                {THEME_LABELS[preference]}
+                {THEME_LABELS[preference === 'system' && !isAdmin ? 'light' : preference]}
               </span>
               <ChevronRight className="h-3.5 w-3.5 text-muted" />
             </button>
@@ -138,28 +159,38 @@ export function AccountMenu({ portal, email, onSignOut }: AccountMenuProps) {
                 role="menu"
                 className="absolute bottom-0 left-full z-50 ml-1 w-44 overflow-hidden rounded-xl border border-border bg-surface-elevated py-1 shadow-lg"
               >
-                {(['light', 'dark', 'system'] as ThemePreference[]).map(
-                  (option) => (
-                    <button
-                      key={option}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={preference === option}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition hover:bg-hover"
-                      onClick={() => {
-                        setPreference(option)
-                        setAppearanceOpen(false)
-                        setOpen(false)
-                      }}
-                    >
-                      <span className="flex-1">{THEME_LABELS[option]}</span>
-                      {preference === option ? (
-                        <Check className="h-3.5 w-3.5 text-ink" strokeWidth={2.5} />
-                      ) : null}
-                    </button>
-                  ),
-                )}
+                {appearanceOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={preference === option}
+                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition hover:bg-hover"
+                    onClick={() => {
+                      setPreference(option)
+                      setAppearanceOpen(false)
+                      setOpen(false)
+                    }}
+                  >
+                    <span className="flex-1">{THEME_LABELS[option]}</span>
+                    {preference === option ? (
+                      <Check className="h-3.5 w-3.5 text-ink" strokeWidth={2.5} />
+                    ) : null}
+                  </button>
+                ))}
               </div>
+            ) : null}
+
+            {isAdmin ? (
+              <Link
+                to="/admin/brand-theme"
+                role="menuitem"
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition hover:bg-hover"
+                onClick={() => setOpen(false)}
+              >
+                <Palette className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                Brand theme
+              </Link>
             ) : null}
           </div>
 

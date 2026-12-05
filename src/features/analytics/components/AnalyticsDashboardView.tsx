@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -15,26 +16,87 @@ import { Card, CardHeader, Stat } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { downloadCsv } from '@/features/analytics/exportAnalyticsCsv'
 import { useAnalyticsDashboard } from '@/features/analytics/useAnalyticsDashboard'
+import { useReceiptDownload } from '@/features/payments/useReceiptDownload'
 import { formatPct, formatUsd } from '@/lib/formatters'
 import { formatSupabaseError } from '@/lib/supabase-errors'
+import { supabase } from '@/lib/supabase'
 
 const CHART_GREEN = '#12512e'
 const CHART_MUTED = '#6b7280'
 const CHART_INK = '#1c1917'
 const DOC_COLORS = ['#9ca3af', '#a16207', CHART_GREEN, '#57534e']
 
-export type AnalyticsPortal = 'admin' | 'executive' | 'agent'
+export type AnalyticsPortal = 'admin' | 'executive' | 'agent' | 'seller'
 
 interface AnalyticsDashboardViewProps {
   portal: AnalyticsPortal
 }
 
+interface MonthReceiptRow {
+  id: string
+  receipt_number: string
+  amount_usd: number
+  created_at: string
+  land_title: string | null
+  pdf_path: string | null
+}
+
 export function AnalyticsDashboardView({ portal }: AnalyticsDashboardViewProps) {
   const query = useAnalyticsDashboard()
   const data = query.data
+  const readOnly = portal === 'seller'
+  const { downloadReceipt, isDownloading } = useReceiptDownload()
+  const [monthReceipts, setMonthReceipts] = useState<MonthReceiptRow[] | null>(null)
+  const [monthLabel, setMonthLabel] = useState<string | null>(null)
+  const [receiptError, setReceiptError] = useState<string | null>(null)
+  const [receiptLoading, setReceiptLoading] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
+
+  const openMonthReceipts = async (month: string) => {
+    setReceiptLoading(true)
+    setReceiptError(null)
+    setMonthLabel(month)
+    try {
+      const start = `${month}-01T00:00:00.000Z`
+      const endDate = new Date(Date.UTC(
+        Number(month.slice(0, 4)),
+        Number(month.slice(5, 7)),
+        1,
+      ))
+      endDate.setUTCMonth(endDate.getUTCMonth() + 1)
+      const { data: rows, error } = await supabase
+        .from('receipts')
+        .select('id, receipt_number, amount_usd, created_at, land_title, pdf_path')
+        .gte('created_at', start)
+        .lt('created_at', endDate.toISOString())
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        throw error
+      }
+
+      setMonthReceipts(
+        (rows ?? []).map((row) => ({
+          id: row.id,
+          receipt_number: row.receipt_number,
+          amount_usd: Number(row.amount_usd ?? 0),
+          created_at: row.created_at,
+          land_title: row.land_title,
+          pdf_path: row.pdf_path,
+        })),
+      )
+    } catch (err) {
+      setMonthReceipts([])
+      setReceiptError(
+        err instanceof Error ? err.message : 'Could not load receipts for that month.',
+      )
+    } finally {
+      setReceiptLoading(false)
+    }
+  }
 
   const exportCsv = () => {
-    if (!data) {
+    if (!data || readOnly) {
       return
     }
     downloadCsv(
@@ -71,12 +133,18 @@ export function AnalyticsDashboardView({ portal }: AnalyticsDashboardViewProps) 
       <div className="flex flex-wrap items-start justify-between gap-4">
         <PageHeader
           eyebrow="Analytics"
-          title="Portfolio charts"
-        description="Payment progress, delays, photos, and documents."
+          title={readOnly ? 'Your deal charts' : 'Portfolio charts'}
+          description={
+            readOnly
+              ? 'Read-only progress for your lands — payments, photos, and documents.'
+              : 'Payment progress, delays, photos, and documents.'
+          }
         />
-        <Button type="button" variant="secondary" disabled={!data} onClick={exportCsv}>
-          Export CSV
-        </Button>
+        {!readOnly ? (
+          <Button type="button" variant="secondary" disabled={!data} onClick={exportCsv}>
+            Export CSV
+          </Button>
+        ) : null}
       </div>
 
       {query.isLoading ? <p className="text-sm text-muted">Loading analytics…</p> : null}
@@ -156,7 +224,7 @@ export function AnalyticsDashboardView({ portal }: AnalyticsDashboardViewProps) 
             <Card>
               <CardHeader
                 title="Monthly payments"
-                description="Confirmed payout volume over the last 12 months."
+                description="Confirmed payout volume over the last 12 months. Click a month to open receipts."
               />
               <div className="h-72 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
@@ -171,10 +239,102 @@ export function AnalyticsDashboardView({ portal }: AnalyticsDashboardViewProps) 
                       formatter={(value) => formatUsd(Number(value))}
                       contentStyle={{ fontSize: 12 }}
                     />
-                    <Bar dataKey="paid_usd" fill={CHART_GREEN} name="Paid USD" radius={[4, 4, 0, 0]} />
+                    <Bar
+                      dataKey="paid_usd"
+                      fill={CHART_GREEN}
+                      name="Paid USD"
+                      radius={[4, 4, 0, 0]}
+                      cursor="pointer"
+                      onClick={(entry) => {
+                        const payload = entry as {
+                          month?: string
+                          payload?: { month?: string }
+                        }
+                        const month = payload.payload?.month ?? payload.month
+                        if (month) {
+                          void openMonthReceipts(month)
+                        }
+                      }}
+                    />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
+              {monthLabel ? (
+                <div className="mt-4 border-t border-border pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-ink">
+                      Receipts · {monthLabel}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setMonthLabel(null)
+                        setMonthReceipts(null)
+                        setReceiptError(null)
+                      }}
+                    >
+                      Close
+                    </Button>
+                  </div>
+                  {receiptLoading ? (
+                    <p className="mt-2 text-sm text-muted">Loading receipts…</p>
+                  ) : null}
+                  {receiptError ? (
+                    <p className="ui-alert-danger mt-2" role="alert">
+                      {receiptError}
+                    </p>
+                  ) : null}
+                  {!receiptLoading && monthReceipts && monthReceipts.length === 0 ? (
+                    <p className="mt-2 text-sm text-muted">No receipts in this month.</p>
+                  ) : null}
+                  {monthReceipts && monthReceipts.length > 0 ? (
+                    <ul className="mt-2 space-y-2 text-sm">
+                      {monthReceipts.map((receipt) => (
+                        <li
+                          key={receipt.id}
+                          className="flex flex-wrap items-center justify-between gap-2"
+                        >
+                          <span>
+                            <span className="font-medium text-ink">
+                              {receipt.receipt_number}
+                            </span>
+                            {receipt.land_title ? (
+                              <span className="text-muted"> · {receipt.land_title}</span>
+                            ) : null}
+                          </span>
+                          <span className="flex items-center gap-3">
+                            <span className="text-muted">
+                              {formatUsd(receipt.amount_usd)}
+                            </span>
+                            {receipt.pdf_path ? (
+                              <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                disabled={isDownloading && downloadingId === receipt.id}
+                                onClick={() => {
+                                  setDownloadingId(receipt.id)
+                                  void downloadReceipt(receipt.pdf_path!).finally(() =>
+                                    setDownloadingId(null),
+                                  )
+                                }}
+                              >
+                                {isDownloading && downloadingId === receipt.id
+                                  ? 'Opening…'
+                                  : 'Open PDF'}
+                              </Button>
+                            ) : (
+                              <span className="text-[12px] text-muted">No PDF</span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
             </Card>
 
             <Card>

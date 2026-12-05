@@ -21,6 +21,8 @@
   --sc-warning-soft: #fffaeb;
   --sc-success: #027a48;
   --sc-success-soft: #ecfdf3;
+  --sc-brand: #0f5c32;
+  --sc-accent: #1c1917;
 }
 
 html.dark {
@@ -49,12 +51,13 @@ html.dark {
   --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Manrope', ui-sans-serif, system-ui, sans-serif;
 
+  --color-brand: var(--sc-brand);
   --color-brand-50: #f0f7f3;
   --color-brand-100: #dceee3;
   --color-brand-200: #b5d9c3;
   --color-brand-500: #1a8a4a;
   --color-brand-600: #147a3f;
-  --color-brand-700: #0f5c32;
+  --color-brand-700: var(--sc-brand);
   --color-brand-800: #0b4626;
   --color-brand-900: #07331c;
 

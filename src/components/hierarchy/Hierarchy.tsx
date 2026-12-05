@@ -9,6 +9,8 @@ export interface DealCardItem {
   /** Short hint only — keep sparse (e.g. "3 unread"). */
   hint?: string
   badge?: ReactNode
+  /** Optional overview / counter-frame cover image. */
+  imageUrl?: string
 }
 
 interface DealCardsProps {
@@ -54,9 +56,17 @@ export function DealCards({
             onClick={() => onSelect(deal.id)}
             className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-surface"
           >
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink">
-              <FolderOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-            </div>
+            {deal.imageUrl ? (
+              <img
+                src={deal.imageUrl}
+                alt=""
+                className="h-12 w-12 shrink-0 rounded-lg object-cover"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ink">
+                <FolderOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] font-medium text-ink">{deal.title}</p>
               {deal.hint ? <p className="mt-0.5 text-[12px] text-muted">{deal.hint}</p> : null}

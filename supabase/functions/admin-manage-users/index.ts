@@ -11,7 +11,14 @@ import { sendEmail } from '../_shared/resend.ts'
 import { createServiceClient, getAppUrl } from '../_shared/supabaseAdmin.ts'
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
-type ManageAction = 'create' | 'update' | 'set_active' | 'send_access'
+type ManageAction =
+  | 'create'
+  | 'update'
+  | 'set_active'
+  | 'send_access'
+  | 'issue_temp_password'
+  | 'set_seller_passcode'
+  | 'set_agent_pin'
 
 interface ManagePayload {
   action: ManageAction
@@ -21,6 +28,8 @@ interface ManagePayload {
   role?: UserRole
   isActive?: boolean
   sendInvite?: boolean
+  passcode?: string
+  pin?: string
 }
 
 const VALID_ROLES: UserRole[] = ['admin', 'executive', 'agent', 'seller']
@@ -136,18 +145,22 @@ async function sendAccessEmail(
   const portalUrl = `${appUrl}${ROLE_DASHBOARD[profile.role]}`
   const name = profile.full_name ?? profile.email
 
+  const callbackUrl = `${appUrl}/auth/callback`
+
   if (profile.role === 'seller') {
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'magiclink',
       email: profile.email,
-      options: { redirectTo: portalUrl },
+      options: { redirectTo: callbackUrl },
     })
 
-    if (linkError || !linkData.properties?.action_link) {
+    const hashedToken = linkData.properties?.hashed_token
+    if (linkError || !hashedToken) {
       throw new Error(linkError?.message ?? 'Could not generate seller magic link')
     }
 
-    const actionLink = linkData.properties.action_link
+    const actionLink =
+      `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=magiclink`
     await deliverLink({
       to: profile.email,
       subject:
@@ -168,14 +181,16 @@ async function sendAccessEmail(
   const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
     type: 'recovery',
     email: profile.email,
-    options: { redirectTo: `${appUrl}/set-password` },
+    options: { redirectTo: callbackUrl },
   })
 
-  if (linkError || !linkData.properties?.action_link) {
+  const hashedToken = linkData.properties?.hashed_token
+  if (linkError || !hashedToken) {
     throw new Error(linkError?.message ?? 'Could not generate password link')
   }
 
-  const actionLink = linkData.properties.action_link
+  const actionLink =
+    `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=recovery`
 
   if (kind === 'invite') {
     await deliverLink({
@@ -479,6 +494,130 @@ Deno.serve(async (req) => {
       await writeUserAudit(supabase, admin.userId, 'user_access_sent', profile.id, {
         kind: 'reset',
         role: profile.role,
+      })
+
+      return jsonResponse({ success: true })
+    }
+
+    if (body.action === 'issue_temp_password') {
+      if (!body.userId) {
+        return errorResponse('userId is required', 400)
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('users')
+        .select('id, email, role, is_active')
+        .eq('id', body.userId)
+        .maybeSingle()
+
+      if (profileError || !profile) {
+        return errorResponse('User not found', 404)
+      }
+      if (!profile.is_active) {
+        return errorResponse('Cannot issue a password for a deactivated user', 400)
+      }
+      if (profile.role === 'community') {
+        return errorResponse('Community accounts do not use portal passwords', 400)
+      }
+
+      const temporaryPassword = randomPassword()
+      const { error: pwError } = await supabase.auth.admin.updateUserById(profile.id, {
+        password: temporaryPassword,
+      })
+      if (pwError) {
+        return errorResponse(pwError.message, 500)
+      }
+
+      await supabase
+        .from('users')
+        .update({
+          must_reset_password: true,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', profile.id)
+
+      await writeUserAudit(supabase, admin.userId, 'user_temp_password_issued', profile.id, {
+        email: profile.email,
+        role: profile.role,
+      })
+
+      // One-time view — returned in this response only; not emailed.
+      return jsonResponse({
+        success: true,
+        temporaryPassword,
+        message: 'Show this password once. The user must set a new password after sign-in.',
+      })
+    }
+
+    if (body.action === 'set_seller_passcode') {
+      if (!body.userId || typeof body.passcode !== 'string') {
+        return errorResponse('userId and passcode are required', 400)
+      }
+      const passcode = body.passcode.trim()
+      if (passcode.length < 4) {
+        return errorResponse('Passcode must be at least 4 characters', 400)
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('users')
+        .select('id, email, role, is_active')
+        .eq('id', body.userId)
+        .maybeSingle()
+
+      if (profileError || !profile || profile.role !== 'seller') {
+        return errorResponse('Seller not found', 404)
+      }
+      if (!profile.is_active) {
+        return errorResponse('Cannot set a passcode for a deactivated seller', 400)
+      }
+
+      const { error: pwError } = await supabase.auth.admin.updateUserById(profile.id, {
+        password: passcode,
+      })
+      if (pwError) {
+        return errorResponse(pwError.message, 500)
+      }
+
+      await supabase
+        .from('users')
+        .update({
+          must_reset_password: false,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', profile.id)
+
+      await writeUserAudit(supabase, admin.userId, 'seller_passcode_set', profile.id, {
+        email: profile.email,
+      })
+
+      return jsonResponse({ success: true })
+    }
+
+    if (body.action === 'set_agent_pin') {
+      if (!body.userId || typeof body.pin !== 'string') {
+        return errorResponse('userId and pin are required', 400)
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from('users')
+        .select('id, email, role, is_active')
+        .eq('id', body.userId)
+        .maybeSingle()
+
+      if (profileError || !profile || profile.role !== 'agent') {
+        return errorResponse('Agent not found', 404)
+      }
+
+      const { error: pinError } = await supabase.rpc('set_agent_pin', {
+        p_user_id: profile.id,
+        p_pin: body.pin,
+      })
+      if (pinError) {
+        return errorResponse(pinError.message, 400)
+      }
+
+      await writeUserAudit(supabase, admin.userId, 'agent_pin_set', profile.id, {
+        email: profile.email,
       })
 
       return jsonResponse({ success: true })

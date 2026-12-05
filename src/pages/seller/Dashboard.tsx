@@ -53,14 +53,48 @@ export function SellerDashboard() {
   const { selectedLand, selectedFolder, setNavigation } =
     useLandHierarchyNav(lands)
 
+  const coverQuery = useQuery({
+    queryKey: ['seller-land-covers', user?.id, lands.map((l) => l.id).join(',')],
+    enabled: Boolean(user?.id) && lands.length > 0,
+    queryFn: async () => {
+      const { data: photos, error: photoError } = await supabase
+        .from('photos')
+        .select('land_id, file_path, captured_at')
+        .in(
+          'land_id',
+          lands.map((land) => land.id),
+        )
+        .order('captured_at', { ascending: false })
+
+      if (photoError) {
+        throw photoError
+      }
+
+      const covers = new Map<string, string>()
+      for (const photo of photos ?? []) {
+        if (!photo.land_id || !photo.file_path || covers.has(photo.land_id)) {
+          continue
+        }
+        const { data: signed } = await supabase.storage
+          .from('photos')
+          .createSignedUrl(photo.file_path, 3600)
+        if (signed?.signedUrl) {
+          covers.set(photo.land_id, signed.signedUrl)
+        }
+      }
+      return covers
+    },
+  })
+
   const dealCards = useMemo(
     () =>
       lands.map((land) => ({
         id: land.id,
         title: land.title,
         hint: unreadCount > 0 ? 'New activity' : 'Open folders',
+        imageUrl: coverQuery.data?.get(land.id),
       })),
-    [lands, unreadCount],
+    [lands, unreadCount, coverQuery.data],
   )
 
   return (
@@ -135,6 +169,14 @@ export function SellerDashboard() {
               Workspace
             </Button>
           </div>
+
+          {coverQuery.data?.get(selectedLand.id) ? (
+            <img
+              src={coverQuery.data.get(selectedLand.id)}
+              alt={`${selectedLand.title} overview`}
+              className="max-h-64 w-full rounded-xl object-cover"
+            />
+          ) : null}
 
           <FolderCards
             folders={[

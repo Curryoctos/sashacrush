@@ -4,6 +4,7 @@ export interface AuthUser {
   id: string
   email: string
   role: UserRole
+  mustResetPassword?: boolean
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {

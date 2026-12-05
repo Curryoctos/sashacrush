@@ -9,8 +9,11 @@ import { UserDetailDrawer } from '@/features/users/components/UserDetailDrawer'
 import { UserListView } from '@/features/users/components/UserListView'
 import {
   useCreateUser,
+  useIssueTempPassword,
   useManagedUsers,
   useSendUserAccess,
+  useSetAgentPin,
+  useSetSellerPasscode,
   useSetUserActive,
   useUpdateUser,
   type ManagedUser,
@@ -66,6 +69,9 @@ export function UsersBrowser() {
   const updateUser = useUpdateUser()
   const setActive = useSetUserActive()
   const sendAccess = useSendUserAccess()
+  const issueTempPassword = useIssueTempPassword()
+  const setSellerPasscode = useSetSellerPasscode()
+  const setAgentPin = useSetAgentPin()
 
   const [showCreate, setShowCreate] = useState(false)
   const [createEmail, setCreateEmail] = useState('')
@@ -76,12 +82,16 @@ export function UsersBrowser() {
   const [actionError, setActionError] = useState<string | null>(null)
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [confirmBusy, setConfirmBusy] = useState(false)
+  const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null)
 
   const busy =
     createUser.isPending ||
     updateUser.isPending ||
     setActive.isPending ||
     sendAccess.isPending ||
+    issueTempPassword.isPending ||
+    setSellerPasscode.isPending ||
+    setAgentPin.isPending ||
     confirmBusy
 
   const filtered = useMemo(
@@ -493,6 +503,64 @@ export function UsersBrowser() {
             } catch (err) {
               setActionError(
                 err instanceof Error ? err.message : 'Could not update name.',
+              )
+            }
+          })()
+        }}
+        oneTimeSecret={oneTimeSecret}
+        onIssueTempPassword={() => {
+          if (!drawerUser) return
+          void (async () => {
+            setActionError(null)
+            setFlash(null)
+            try {
+              const result = await issueTempPassword.mutateAsync(drawerUser.id)
+              const secret =
+                typeof result.temporaryPassword === 'string'
+                  ? result.temporaryPassword
+                  : null
+              setOneTimeSecret(secret)
+              setFlash(
+                secret
+                  ? 'Temporary password generated — copy it now from the drawer.'
+                  : 'Temporary password issued.',
+              )
+            } catch (err) {
+              setActionError(
+                err instanceof Error
+                  ? err.message
+                  : 'Could not issue temporary password.',
+              )
+            }
+          })()
+        }}
+        onSetSellerPasscode={(passcode) => {
+          if (!drawerUser) return
+          void (async () => {
+            setActionError(null)
+            try {
+              await setSellerPasscode.mutateAsync({
+                userId: drawerUser.id,
+                passcode,
+              })
+              setFlash('Seller passcode saved.')
+            } catch (err) {
+              setActionError(
+                err instanceof Error ? err.message : 'Could not save passcode.',
+              )
+            }
+          })()
+        }}
+        onSetAgentPin={(pin) => {
+          if (!drawerUser) return
+          void (async () => {
+            setActionError(null)
+            try {
+              await setAgentPin.mutateAsync({ userId: drawerUser.id, pin })
+              setFlash('Agent PIN saved.')
+            } catch (err) {
+              setActionError(
+                err instanceof Error ? err.message : 'Could not save PIN.',
               )
             }
           })()

@@ -18,7 +18,7 @@ Keep these aligned with production (`hwfpriemphbenuosluuc`):
 | Setting | Value |
 |--------|--------|
 | Site URL | `https://www.sasha-union.com` |
-| Redirect URLs | production + local `/**` allow-list |
+| Redirect URLs | Must include `https://www.sasha-union.com/auth/callback`, `https://www.sasha-union.com/set-password`, plus local `http://localhost:5173/auth/callback` (and `/set-password`) |
 | Allow new users to sign up | **Off** (accounts only via edge functions) |
 | Minimum password length | **8** |
 

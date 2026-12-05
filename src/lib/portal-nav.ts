@@ -10,6 +10,7 @@ import {
   Lightbulb,
   MessageSquare,
   Package,
+  Palette,
   PiggyBank,
   Receipt,
   Users,
@@ -106,6 +107,7 @@ export const ADMIN_NAV: PortalNavSection[] = [
         ],
       },
       { label: 'Messages', to: '/admin/chat', icon: MessageSquare },
+      { label: 'Brand theme', to: '/admin/brand-theme', icon: Palette },
       { label: 'Audit Log', to: '/admin/audit-log', icon: ClipboardList },
     ],
   },
@@ -119,6 +121,7 @@ export const SELLER_NAV: PortalNavSection[] = [
       { label: 'Documents', to: '/seller/documents', icon: FileText },
       { label: 'Receipts', to: '/seller/receipts', icon: Receipt },
       { label: 'Photos', to: '/seller/photos', icon: Camera },
+      { label: 'Analytics', to: '/seller/analytics', icon: BarChart3 },
     ],
   },
 ]

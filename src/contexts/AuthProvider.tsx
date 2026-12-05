@@ -2,48 +2,23 @@ import type { ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { AuthContext, type AuthContextValue } from '@/contexts/auth-context'
+import {
+  clearPasswordRecovery,
+  markPasswordRecovery,
+  readRecoveryFlag,
+} from '@/lib/authCallback'
 import { invokeEdgeFunction } from '@/lib/invokeEdgeFunction'
 import { supabase } from '@/lib/supabase'
 import type { AuthUser, UserRole } from '@/types'
-
-const PASSWORD_RECOVERY_KEY = 'sc_password_recovery'
 
 interface AuthProviderProps {
   children: ReactNode
 }
 
-function readRecoveryFlag(): boolean {
-  try {
-    if (typeof window === 'undefined') return false
-    if (sessionStorage.getItem(PASSWORD_RECOVERY_KEY) === '1') return true
-    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
-    if (hash.get('type') === 'recovery') return true
-  } catch {
-    // sessionStorage may be unavailable
-  }
-  return false
-}
-
-function markPasswordRecovery(): void {
-  try {
-    sessionStorage.setItem(PASSWORD_RECOVERY_KEY, '1')
-  } catch {
-    // ignore
-  }
-}
-
-function clearPasswordRecovery(): void {
-  try {
-    sessionStorage.removeItem(PASSWORD_RECOVERY_KEY)
-  } catch {
-    // ignore
-  }
-}
-
 async function fetchProfile(session: Session): Promise<AuthUser | null> {
   const { data, error } = await supabase
     .from('users')
-    .select('id, email, role, is_active')
+    .select('id, email, role, is_active, must_reset_password')
     .eq('id', session.user.id)
     .single()
 
@@ -59,6 +34,7 @@ async function fetchProfile(session: Session): Promise<AuthUser | null> {
     id: data.id,
     email: data.email,
     role: data.role as UserRole,
+    mustResetPassword: data.must_reset_password === true,
   }
 }
 
@@ -133,6 +109,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser(null)
       } else {
         setUser(profile)
+        if (profile.mustResetPassword) {
+          markPasswordRecovery()
+          setNeedsPasswordSetup(true)
+        }
       }
 
       setIsLoading(false)
@@ -167,6 +147,51 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     setSession(data.session)
     setUser(profile)
+    if (profile.mustResetPassword) {
+      markPasswordRecovery()
+      setNeedsPasswordSetup(true)
+    }
+    setIsLoading(false)
+    return profile
+  }, [])
+
+  const signInWithPin = useCallback(async (email: string, pin: string) => {
+    await supabase.auth.signOut({ scope: 'local' })
+
+    const result = await invokeEdgeFunction<{
+      token_hash?: string
+      type?: string
+    }>('sign-in-with-pin', { email: email.trim().toLowerCase(), pin }, 'PIN sign-in failed.')
+
+    if (!result.token_hash) {
+      throw new Error('PIN sign-in did not return a session token.')
+    }
+
+    const { data, error } = await supabase.auth.verifyOtp({
+      token_hash: result.token_hash,
+      type: 'magiclink',
+    })
+
+    if (error) {
+      throw error
+    }
+
+    if (!data.session) {
+      throw new Error('PIN sign-in succeeded but no session was returned.')
+    }
+
+    const profile = await fetchProfile(data.session)
+    if (!profile || profile.role !== 'agent') {
+      await supabase.auth.signOut()
+      throw new Error('PIN sign-in is for agent accounts only.')
+    }
+
+    setSession(data.session)
+    setUser(profile)
+    if (profile.mustResetPassword) {
+      markPasswordRecovery()
+      setNeedsPasswordSetup(true)
+    }
     setIsLoading(false)
     return profile
   }, [])
@@ -190,11 +215,22 @@ export function AuthProvider({ children }: AuthProviderProps) {
     )
   }, [])
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const redirectTo = `${window.location.origin}/auth/callback`
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo,
+    })
+    if (error) {
+      throw error
+    }
+  }, [])
+
   const updatePassword = useCallback(async (password: string) => {
     const { error } = await supabase.auth.updateUser({ password })
     if (error) {
       throw error
     }
+    await supabase.rpc('clear_own_must_reset_password')
     clearPasswordRecovery()
     setNeedsPasswordSetup(false)
   }, [])
@@ -206,8 +242,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isLoading,
       needsPasswordSetup,
       signIn,
+      signInWithPin,
       signOut,
       signInWithMagicLink,
+      requestPasswordReset,
       updatePassword,
     }),
     [
@@ -215,8 +253,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       isLoading,
       needsPasswordSetup,
       signIn,
+      signInWithPin,
       signOut,
       signInWithMagicLink,
+      requestPasswordReset,
       updatePassword,
     ],
   )

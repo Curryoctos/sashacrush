@@ -13,7 +13,14 @@ export interface ManagedUser {
   updated_at?: string
 }
 
-export type ManageUsersAction = 'create' | 'update' | 'set_active' | 'send_access'
+export type ManageUsersAction =
+  | 'create'
+  | 'update'
+  | 'set_active'
+  | 'send_access'
+  | 'issue_temp_password'
+  | 'set_seller_passcode'
+  | 'set_agent_pin'
 
 export interface CreateUserInput {
   email: string
@@ -35,7 +42,7 @@ export interface SetActiveInput {
 
 async function invokeManageUsers(
   body: Record<string, unknown>,
-): Promise<{ user?: ManagedUser }> {
+): Promise<Record<string, unknown>> {
   const { data, error } = await supabase.functions.invoke('admin-manage-users', {
     body,
   })
@@ -50,7 +57,7 @@ async function invokeManageUsers(
     throw new Error(message)
   }
 
-  return (data ?? {}) as { user?: ManagedUser }
+  return (data ?? {}) as Record<string, unknown>
 }
 
 export function useManagedUsers(roleFilter: UserRole | 'all') {
@@ -132,6 +139,40 @@ export function useSendUserAccess() {
       invokeManageUsers({
         action: 'send_access',
         userId,
+      }),
+  })
+}
+
+export function useIssueTempPassword() {
+  return useMutation({
+    mutationFn: async (userId: string) => {
+      const result = await invokeManageUsers({
+        action: 'issue_temp_password',
+        userId,
+      })
+      return result as { temporaryPassword?: string; message?: string }
+    },
+  })
+}
+
+export function useSetSellerPasscode() {
+  return useMutation({
+    mutationFn: (input: { userId: string; passcode: string }) =>
+      invokeManageUsers({
+        action: 'set_seller_passcode',
+        userId: input.userId,
+        passcode: input.passcode,
+      }),
+  })
+}
+
+export function useSetAgentPin() {
+  return useMutation({
+    mutationFn: (input: { userId: string; pin: string }) =>
+      invokeManageUsers({
+        action: 'set_agent_pin',
+        userId: input.userId,
+        pin: input.pin,
       }),
   })
 }

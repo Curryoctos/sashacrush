@@ -11,7 +11,8 @@ const MIN_PASSWORD_LENGTH = 8
 
 export function SetPasswordPage() {
   const navigate = useNavigate()
-  const { user, isLoading, needsPasswordSetup, updatePassword } = useAuth()
+  const { user, isLoading, needsPasswordSetup, updatePassword, signOut } =
+    useAuth()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -75,7 +76,8 @@ export function SetPasswordPage() {
     setSubmitting(true)
     try {
       await updatePassword(password)
-      navigate(ROLE_DASHBOARD_PATH[user.role], { replace: true })
+      await signOut()
+      navigate('/login', { replace: true })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save password.')
     } finally {
@@ -96,7 +98,7 @@ export function SetPasswordPage() {
           </h1>
           <p className="mt-2 text-[13px] text-muted">
             Choose a password for <span className="text-ink">{user.email}</span>,
-            then continue to your workspace.
+            then sign in with it.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">

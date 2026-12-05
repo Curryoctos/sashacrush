@@ -9,6 +9,7 @@ import { ExecutivePortalLayout } from '@/components/layout/ExecutivePortalLayout
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { SellerPortalLayout } from '@/components/layout/SellerPortalLayout'
 import { page } from '@/routes/lazyPage'
+import { AuthCallbackPage } from '@/pages/AuthCallback'
 import { LoginPage } from '@/pages/Login'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { SetPasswordPage } from '@/pages/SetPassword'
@@ -28,6 +29,10 @@ function lazyPage<T extends Record<string, ComponentType>>(
 const AdminAnalyticsPage = lazyPage(
   () => import('@/pages/admin/AdminAnalytics'),
   'AdminAnalyticsPage',
+)
+const AdminBrandThemePage = lazyPage(
+  () => import('@/pages/admin/AdminBrandTheme'),
+  'AdminBrandThemePage',
 )
 const AdminAuditLogPage = lazyPage(
   () => import('@/pages/admin/AdminAuditLog'),
@@ -274,6 +279,10 @@ const SellerPhotosPage = lazyPage(
   () => import('@/pages/seller/SellerPhotos'),
   'SellerPhotosPage',
 )
+const SellerAnalyticsPage = lazyPage(
+  () => import('@/pages/seller/SellerAnalytics'),
+  'SellerAnalyticsPage',
+)
 const SellerReceiptsPage = lazyPage(
   () => import('@/pages/seller/SellerReceipts'),
   'SellerReceiptsPage',
@@ -282,6 +291,7 @@ const SellerReceiptsPage = lazyPage(
 export const router = createBrowserRouter([
   { path: '/', element: <RoleRedirect /> },
   { path: '/login', element: <LoginPage /> },
+  { path: '/auth/callback', element: <AuthCallbackPage /> },
   { path: '/set-password', element: <SetPasswordPage /> },
   {
     element: <PublicLayout />,
@@ -348,6 +358,7 @@ export const router = createBrowserRouter([
             ],
           },
           { path: 'chat', element: page(<AdminChatPage />) },
+          { path: 'brand-theme', element: page(<AdminBrandThemePage />) },
           { path: 'audit-log', element: page(<AdminAuditLogPage />) },
           { path: 'mfa-setup', element: <StaffMfaSetupPage backPath="/admin/dashboard" /> },
           {
@@ -444,6 +455,7 @@ export const router = createBrowserRouter([
           { path: 'documents', element: page(<SellerDocumentsPage />) },
           { path: 'receipts', element: page(<SellerReceiptsPage />) },
           { path: 'photos', element: page(<SellerPhotosPage />) },
+          { path: 'analytics', element: page(<SellerAnalyticsPage />) },
         ],
       },
     ],

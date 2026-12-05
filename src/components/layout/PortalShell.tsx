@@ -114,6 +114,7 @@ export function PortalShell({
           <AccountMenu
             portal={portal}
             email={user?.email ?? null}
+            isAdmin={user?.role === 'admin'}
             onSignOut={onSignOut}
           />
         </div>

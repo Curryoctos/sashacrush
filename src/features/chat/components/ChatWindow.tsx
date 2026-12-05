@@ -15,6 +15,7 @@ import {
 } from '@/features/chat/useChatConversations'
 import { useChat } from '@/features/chat/useChat'
 import { ChatBubble } from '@/features/chat/components/ChatBubble'
+import { ChatCallPanel } from '@/features/chat/components/ChatCallPanel'
 import { ChatInput } from '@/features/chat/components/ChatInput'
 import { formatSupabaseError } from '@/lib/supabase-errors'
 import type { ChatChannel } from '@/types/database'
@@ -494,17 +495,28 @@ export function ChatWindow({
         )}
 
         {inThread && (
-          <label className="block space-y-1.5">
-            <span className="ui-label">Search history</span>
-            <input
-              className="ui-input"
-              type="search"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Filter by message or sender…"
-              aria-label="Search message history"
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <label className="block min-w-[12rem] flex-1 space-y-1.5">
+                <span className="ui-label">Search history</span>
+                <input
+                  className="ui-input"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Filter by message or sender…"
+                  aria-label="Search message history"
+                />
+              </label>
+            </div>
+            <ChatCallPanel
+              roomKey={
+                conversationId ??
+                `${channel}-${projectId ?? landId ?? 'shared'}`
+              }
+              title={threadTitle}
             />
-          </label>
+          </div>
         )}
       </div>
 

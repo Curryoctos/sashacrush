@@ -90,15 +90,17 @@ Deno.serve(async (req) => {
     }
 
     const appUrl = getAppUrl().replace(/\/$/, '')
-    const redirectTo = `${appUrl}/seller/dashboard`
+    const callbackUrl = `${appUrl}/auth/callback`
+    const portalUrl = `${appUrl}/seller/dashboard`
 
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'magiclink',
       email: seller.email,
-      options: { redirectTo },
+      options: { redirectTo: callbackUrl },
     })
 
-    if (linkError || !linkData?.properties?.action_link) {
+    const hashedToken = linkData?.properties?.hashed_token
+    if (linkError || !hashedToken) {
       console.error('generateLink failed:', linkError?.message)
       return errorResponse(
         'Could not generate a sign-in link. Confirm Auth redirect URLs include this site.',
@@ -107,7 +109,9 @@ Deno.serve(async (req) => {
     }
 
     const sellerName = seller.full_name ?? seller.email
-    const magicLink = linkData.properties.action_link
+    // App-owned callback + token_hash so an older browser session is always swapped.
+    const magicLink =
+      `${callbackUrl}?token_hash=${encodeURIComponent(hashedToken)}&type=magiclink`
 
     // Local without RESEND logs via sendEmail skip; production fails closed.
     if (!getEnv('RESEND_API_KEY')) {
@@ -121,7 +125,7 @@ Deno.serve(async (req) => {
         html: sellerMagicLinkEmail({
           sellerName,
           magicLink,
-          portalUrl: redirectTo,
+          portalUrl,
         }),
       })
     } catch (emailError) {
