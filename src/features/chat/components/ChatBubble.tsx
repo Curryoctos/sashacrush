@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Download, FileText } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
 import type { ChatMessage } from '@/types'
+import { parsePortalCallRoomKey } from '@/features/chat/callInvite'
 import { formatMessageTime, resolveSenderLabel } from '@/features/chat/chat-utils'
 import {
   chatAttachmentKind,
@@ -12,6 +14,7 @@ interface ChatBubbleProps {
   isOwn: boolean
   currentUserId?: string
   adminUserId?: string | null
+  onJoinCall?: (roomKey: string) => void
 }
 
 function formatBytes(bytes: number | null | undefined): string {
@@ -112,11 +115,18 @@ export function ChatBubble({
   isOwn,
   currentUserId,
   adminUserId = null,
+  onJoinCall,
 }: ChatBubbleProps) {
   const senderLabel =
     message.sender_name ??
     resolveSenderLabel(message, currentUserId, adminUserId, new Map())
-  const hasBody = Boolean(message.body?.trim())
+  const callRoom = parsePortalCallRoomKey(message.body)
+  const displayBody = callRoom
+    ? message.body
+        ?.replace(/::portal-call::[a-zA-Z0-9_-]+::portal-call::\n?/, '')
+        .trim()
+    : message.body
+  const hasBody = Boolean(displayBody?.trim())
 
   return (
     <div className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
@@ -131,7 +141,18 @@ export function ChatBubble({
         )}
         <ChatAttachment message={message} isOwn={isOwn} />
         {hasBody ? (
-          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{message.body}</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed">{displayBody}</p>
+        ) : null}
+        {callRoom && onJoinCall ? (
+          <Button
+            type="button"
+            size="sm"
+            variant={isOwn ? 'secondary' : 'primary'}
+            className="mt-2"
+            onClick={() => onJoinCall(callRoom)}
+          >
+            Join call
+          </Button>
         ) : null}
         <p className={`mt-2 text-[11px] ${isOwn ? 'text-ink-inverse/70' : 'text-muted'}`}>
           {formatMessageTime(message.created_at)}

@@ -12,6 +12,8 @@ interface PhotoDetailDrawerProps {
   getPhotoUrl: (path: string) => Promise<string>
   uploading?: boolean
   outsideBoundary?: boolean
+  canSetOverview?: boolean
+  onSetOverview?: () => void | Promise<void>
   onClose: () => void
   onViewOnMap?: () => void
 }
@@ -34,9 +36,12 @@ export function PhotoDetailDrawer({
   getPhotoUrl,
   uploading = false,
   outsideBoundary = false,
+  canSetOverview = false,
+  onSetOverview,
   onClose,
   onViewOnMap,
 }: PhotoDetailDrawerProps) {
+  const [overviewBusy, setOverviewBusy] = useState(false)
   const [imageUrl, setImageUrl] = useState<string | null>(previewUrl ?? null)
 
   useEffect(() => {
@@ -88,25 +93,47 @@ export function PhotoDetailDrawer({
       description={landTitle ? `Deal · ${landTitle}` : undefined}
       onClose={onClose}
       footer={
-        hasGps ? (
+        hasGps || (canSetOverview && onSetOverview && photo.land_id) ? (
           <div className="flex flex-wrap gap-2">
-            {onViewOnMap ? (
+            {canSetOverview && onSetOverview && photo.land_id ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={overviewBusy || photo.is_overview === true}
+                onClick={() => {
+                  setOverviewBusy(true)
+                  void Promise.resolve(onSetOverview()).finally(() =>
+                    setOverviewBusy(false),
+                  )
+                }}
+              >
+                {photo.is_overview
+                  ? 'Seller overview'
+                  : overviewBusy
+                    ? 'Setting…'
+                    : 'Set as overview'}
+              </Button>
+            ) : null}
+            {hasGps && onViewOnMap ? (
               <Button type="button" variant="secondary" size="sm" onClick={onViewOnMap}>
                 <MapPin className="h-4 w-4" aria-hidden />
                 Show on map
               </Button>
             ) : null}
-            <a
-              href={mapsUrl(photo.latitude!, photo.longitude!)}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex"
-            >
-              <Button type="button" size="sm">
-                <ExternalLink className="h-4 w-4" aria-hidden />
-                Open in maps
-              </Button>
-            </a>
+            {hasGps ? (
+              <a
+                href={mapsUrl(photo.latitude!, photo.longitude!)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex"
+              >
+                <Button type="button" size="sm">
+                  <ExternalLink className="h-4 w-4" aria-hidden />
+                  Open in maps
+                </Button>
+              </a>
+            ) : null}
           </div>
         ) : undefined
       }

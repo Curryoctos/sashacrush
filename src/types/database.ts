@@ -95,6 +95,7 @@ export interface Database {
           full_name: string | null
           is_active: boolean
           must_reset_password: boolean
+          temp_password_expires_at: string | null
           agent_pin_hash: string | null
           created_at: string
           updated_at: string
@@ -106,6 +107,7 @@ export interface Database {
           full_name?: string | null
           is_active?: boolean
           must_reset_password?: boolean
+          temp_password_expires_at?: string | null
           agent_pin_hash?: string | null
           created_at?: string
           updated_at?: string
@@ -117,6 +119,7 @@ export interface Database {
           full_name?: string | null
           is_active?: boolean
           must_reset_password?: boolean
+          temp_password_expires_at?: string | null
           agent_pin_hash?: string | null
           created_at?: string
           updated_at?: string
@@ -758,6 +761,7 @@ export interface Database {
           longitude: number | null
           accuracy_m: number | null
           captured_at: string
+          is_overview: boolean
         }
         Insert: {
           id?: string
@@ -769,6 +773,7 @@ export interface Database {
           longitude?: number | null
           accuracy_m?: number | null
           captured_at?: string
+          is_overview?: boolean
         }
         Update: {
           id?: string
@@ -780,6 +785,49 @@ export interface Database {
           longitude?: number | null
           accuracy_m?: number | null
           captured_at?: string
+          is_overview?: boolean
+        }
+        Relationships: []
+      }
+      chat_meetings: {
+        Row: {
+          id: string
+          channel: string
+          land_id: string | null
+          project_id: string | null
+          conversation_id: string | null
+          title: string
+          room_key: string
+          scheduled_at: string | null
+          status: string
+          created_by: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          channel: string
+          land_id?: string | null
+          project_id?: string | null
+          conversation_id?: string | null
+          title: string
+          room_key: string
+          scheduled_at?: string | null
+          status?: string
+          created_by: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          channel?: string
+          land_id?: string | null
+          project_id?: string | null
+          conversation_id?: string | null
+          title?: string
+          room_key?: string
+          scheduled_at?: string | null
+          status?: string
+          created_by?: string
+          created_at?: string
         }
         Relationships: []
       }
@@ -1343,6 +1391,10 @@ export interface Database {
       own_agent_has_pin: {
         Args: Record<string, never>
         Returns: boolean
+      }
+      set_land_overview_photo: {
+        Args: { p_photo_id: string }
+        Returns: undefined
       }
       executive_deal_summaries: {
         Args: Record<string, never>

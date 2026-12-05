@@ -24,6 +24,8 @@ export interface LandPhoto {
   /** Horizontal GPS accuracy in meters. Set only when a camera fix was within 10m. */
   accuracy_m: number | null
   captured_at: string
+  /** Counter-frame / deal overview cover shown to the seller. */
+  is_overview?: boolean
 }
 
 /** Alias used by project detail photos tab. */

@@ -83,6 +83,7 @@ export function UsersBrowser() {
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [confirmBusy, setConfirmBusy] = useState(false)
   const [oneTimeSecret, setOneTimeSecret] = useState<string | null>(null)
+  const [oneTimeExpiresAt, setOneTimeExpiresAt] = useState<string | null>(null)
 
   const busy =
     createUser.isPending ||
@@ -434,7 +435,11 @@ export function UsersBrowser() {
                 selected,
               )
             }
-            onRowOpen={(user) => workspace.setDrawerUserId(user.id)}
+            onRowOpen={(user) => {
+              setOneTimeSecret(null)
+              setOneTimeExpiresAt(null)
+              workspace.setDrawerUserId(user.id)
+            }}
             onRoleChange={requestRoleChange}
             onPageChange={workspace.setPage}
           />
@@ -446,7 +451,11 @@ export function UsersBrowser() {
           <UserBoard
             users={filtered}
             currentUserId={currentUser?.id ?? null}
-            onOpen={(user) => workspace.setDrawerUserId(user.id)}
+            onOpen={(user) => {
+              setOneTimeSecret(null)
+              setOneTimeExpiresAt(null)
+              workspace.setDrawerUserId(user.id)
+            }}
             onRoleChange={requestRoleChange}
           />
         </div>
@@ -456,7 +465,11 @@ export function UsersBrowser() {
         user={drawerUser}
         currentUserId={currentUser?.id ?? null}
         busy={busy}
-        onClose={() => workspace.setDrawerUserId(null)}
+        onClose={() => {
+          workspace.setDrawerUserId(null)
+          setOneTimeSecret(null)
+          setOneTimeExpiresAt(null)
+        }}
         onRoleChange={(role) => {
           if (drawerUser) {
             requestRoleChange(drawerUser, role)
@@ -508,6 +521,7 @@ export function UsersBrowser() {
           })()
         }}
         oneTimeSecret={oneTimeSecret}
+        oneTimeExpiresAt={oneTimeExpiresAt}
         onIssueTempPassword={() => {
           if (!drawerUser) return
           void (async () => {
@@ -519,10 +533,13 @@ export function UsersBrowser() {
                 typeof result.temporaryPassword === 'string'
                   ? result.temporaryPassword
                   : null
+              const expires =
+                typeof result.expiresAt === 'string' ? result.expiresAt : null
               setOneTimeSecret(secret)
+              setOneTimeExpiresAt(expires)
               setFlash(
                 secret
-                  ? 'Temporary password generated — copy it now from the drawer.'
+                  ? 'Temporary password generated — copy it now (expires in 24h).'
                   : 'Temporary password issued.',
               )
             } catch (err) {

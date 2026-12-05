@@ -19,6 +19,7 @@ interface UserDetailDrawerProps {
   /** Admin recovery only — clears PIN so the agent can set a new one. */
   onClearAgentPin?: () => void
   oneTimeSecret?: string | null
+  oneTimeExpiresAt?: string | null
 }
 
 function formatWhen(value: string): string {
@@ -41,6 +42,7 @@ export function UserDetailDrawer({
   onSetSellerPasscode,
   onClearAgentPin,
   oneTimeSecret = null,
+  oneTimeExpiresAt = null,
 }: UserDetailDrawerProps) {
   if (!user) {
     return null
@@ -179,8 +181,12 @@ export function UserDetailDrawer({
             <p className="font-medium text-ink">Show once — copy now</p>
             <p className="mt-1 break-all font-mono text-[13px]">{oneTimeSecret}</p>
             <p className="mt-2 text-[12px] text-muted">
-              This value is not stored in plain text. The user must change it after
-              signing in.
+              Not stored in plain text. Closing this drawer clears it from the
+              screen. The user must set a new password after signing in
+              {oneTimeExpiresAt
+                ? ` · expires ${formatWhen(oneTimeExpiresAt)}`
+                : ' · expires in 24 hours'}
+              .
             </p>
           </section>
         ) : null}

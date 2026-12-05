@@ -59,17 +59,19 @@ export function SellerDashboard() {
     queryFn: async () => {
       const { data: photos, error: photoError } = await supabase
         .from('photos')
-        .select('land_id, file_path, captured_at')
+        .select('land_id, file_path, captured_at, is_overview')
         .in(
           'land_id',
           lands.map((land) => land.id),
         )
+        .order('is_overview', { ascending: false })
         .order('captured_at', { ascending: false })
 
       if (photoError) {
         throw photoError
       }
 
+      // Prefer marked overview (counter-frame) photo; else newest photo.
       const covers = new Map<string, string>()
       for (const photo of photos ?? []) {
         if (!photo.land_id || !photo.file_path || covers.has(photo.land_id)) {

@@ -18,7 +18,9 @@ interface AuthProviderProps {
 async function fetchProfile(session: Session): Promise<AuthUser | null> {
   const { data, error } = await supabase
     .from('users')
-    .select('id, email, role, is_active, must_reset_password')
+    .select(
+      'id, email, role, is_active, must_reset_password, temp_password_expires_at',
+    )
     .eq('id', session.user.id)
     .single()
 
@@ -35,7 +37,15 @@ async function fetchProfile(session: Session): Promise<AuthUser | null> {
     email: data.email,
     role: data.role as UserRole,
     mustResetPassword: data.must_reset_password === true,
+    tempPasswordExpiresAt: data.temp_password_expires_at ?? null,
   }
+}
+
+function tempPasswordExpired(profile: AuthUser): boolean {
+  if (!profile.mustResetPassword || !profile.tempPasswordExpiresAt) {
+    return false
+  }
+  return new Date(profile.tempPasswordExpiresAt).getTime() < Date.now()
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
@@ -112,6 +122,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (!profile) {
         await supabase.auth.signOut()
         setUser(null)
+      } else if (tempPasswordExpired(profile)) {
+        await supabase.auth.signOut()
+        setUser(null)
+        setNeedsPasswordSetup(false)
       } else {
         setUser(profile)
         if (profile.mustResetPassword || readRecoveryFlag()) {
@@ -147,6 +161,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
       await supabase.auth.signOut()
       throw new Error(
         'Your account is not provisioned or has been deactivated. Contact an administrator.',
+      )
+    }
+
+    if (tempPasswordExpired(profile)) {
+      await supabase.auth.signOut()
+      throw new Error(
+        'Temporary password expired. Ask an administrator to issue a new one.',
       )
     }
 

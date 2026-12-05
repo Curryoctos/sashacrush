@@ -150,7 +150,11 @@ export function useIssueTempPassword() {
         action: 'issue_temp_password',
         userId,
       })
-      return result as { temporaryPassword?: string; message?: string }
+      return result as {
+        temporaryPassword?: string
+        expiresAt?: string
+        message?: string
+      }
     },
   })
 }

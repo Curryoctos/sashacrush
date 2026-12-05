@@ -21,6 +21,7 @@ import {
   type GeoCoords,
 } from '@/features/photos/geolocation'
 import { usePhotos } from '@/features/photos/usePhotos'
+import { useAuth } from '@/hooks/useAuth'
 import { siteCoordinate } from '@/lib/land-records'
 import { notifySuccess } from '@/features/notifications/useNotifications'
 import { LandMapPanel } from '@/features/maps/components/LandMapPanel'
@@ -60,7 +61,10 @@ export function PhotosBrowser({
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null)
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
 
-  const { photos, isLoading, error, uploadPhoto, getPhotoUrl } = usePhotos(selectedLandId)
+  const { user } = useAuth()
+  const canSetOverview = user?.role === 'admin' || user?.role === 'agent'
+  const { photos, isLoading, error, uploadPhoto, getPhotoUrl, setOverviewPhoto } =
+    usePhotos(selectedLandId)
   const siteLatitude = siteCoordinate(selectedLand?.latitude)
   const siteLongitude = siteCoordinate(selectedLand?.longitude)
 
@@ -444,6 +448,24 @@ export function PhotosBrowser({
         previewUrl={selectedPhoto ? previewUrls[selectedPhoto.id] : undefined}
         getPhotoUrl={getPhotoUrl}
         uploading={uploading}
+        canSetOverview={canSetOverview}
+        onSetOverview={
+          canSetOverview
+            ? async () => {
+                if (!selectedPhoto) return
+                try {
+                  await setOverviewPhoto(selectedPhoto.id)
+                  notifySuccess('Overview photo set for the seller.')
+                } catch (err) {
+                  setActionError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Could not set overview photo.',
+                  )
+                }
+              }
+            : undefined
+        }
         onClose={() => setSelectedPhotoId(null)}
         onViewOnMap={() => {
           const photoId = selectedPhoto?.id
@@ -514,6 +536,7 @@ function PhotoThumb({
     id: string
     file_path: string | null
     captured_at: string
+    is_overview?: boolean
   }
   previewUrl?: string
   getPhotoUrl: (path: string) => Promise<string>
@@ -537,12 +560,17 @@ function PhotoThumb({
     <button
       type="button"
       onClick={onSelect}
-      className={`overflow-hidden rounded-lg border text-left transition ${
+      className={`relative overflow-hidden rounded-lg border text-left transition ${
         selected
           ? 'border-muted/50 ring-2 ring-ink/20 ring-offset-2'
           : 'border-border hover:border-muted/40'
       }`}
     >
+      {photo.is_overview ? (
+        <span className="absolute left-2 top-2 z-10 rounded bg-ink/80 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-inverse">
+          Overview
+        </span>
+      ) : null}
       {url ? (
         <img src={url} alt="Field capture" className="h-40 w-full object-cover" />
       ) : (

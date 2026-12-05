@@ -5,6 +5,8 @@ export interface AuthUser {
   email: string
   role: UserRole
   mustResetPassword?: boolean
+  /** ISO timestamp — temp admin password no longer accepted after this. */
+  tempPasswordExpiresAt?: string | null
 }
 
 export const ROLE_LABELS: Record<UserRole, string> = {

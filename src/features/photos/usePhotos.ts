@@ -29,7 +29,7 @@ function storedAccuracyMeters(value: number | null | undefined): number | null {
 }
 
 const PHOTO_COLUMNS =
-  'id, land_id, project_id, uploader_id, file_path, latitude, longitude, accuracy_m, captured_at'
+  'id, land_id, project_id, uploader_id, file_path, latitude, longitude, accuracy_m, captured_at, is_overview'
 
 export type UsePhotosTarget =
   | string
@@ -201,12 +201,34 @@ export function usePhotos(target: UsePhotosTarget) {
     return data.signedUrl
   }, [])
 
+  const setOverviewPhoto = useCallback(
+    async (photoId: string) => {
+      setActionError(null)
+      const { error } = await supabase.rpc('set_land_overview_photo', {
+        p_photo_id: photoId,
+      })
+      if (error) {
+        throw error
+      }
+      if (scopeKey) {
+        void queryClient.invalidateQueries({ queryKey: ['photos', scopeKey] })
+      }
+      if (landId) {
+        void queryClient.invalidateQueries({
+          queryKey: ['seller-land-covers'],
+        })
+      }
+    },
+    [landId, queryClient, scopeKey],
+  )
+
   return {
     photos: photosQuery.data ?? [],
     isLoading: photosQuery.isLoading,
     error: photosQuery.error ?? actionError,
     uploadPhoto,
     getPhotoUrl,
+    setOverviewPhoto,
     setActionError,
   }
 }

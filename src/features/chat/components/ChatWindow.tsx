@@ -14,9 +14,11 @@ import {
   type ChatConversationSummary,
 } from '@/features/chat/useChatConversations'
 import { useChat } from '@/features/chat/useChat'
+import { buildPortalCallInvite } from '@/features/chat/callInvite'
 import { ChatBubble } from '@/features/chat/components/ChatBubble'
 import { ChatCallPanel } from '@/features/chat/components/ChatCallPanel'
 import { ChatInput } from '@/features/chat/components/ChatInput'
+import { ChatMeetingsPanel } from '@/features/chat/components/ChatMeetingsPanel'
 import { formatSupabaseError } from '@/lib/supabase-errors'
 import type { ChatChannel } from '@/types/database'
 
@@ -75,6 +77,8 @@ export function ChatWindow({
   const [adminUserId, setAdminUserId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [hasNewBelow, setHasNewBelow] = useState(false)
+  const [activeCallRoom, setActiveCallRoom] = useState<string | null>(null)
+  const [activeCallTitle, setActiveCallTitle] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
@@ -113,7 +117,24 @@ export function ChatWindow({
     setComposeError(null)
     setContactQuery('')
     setSearchQuery('')
+    setActiveCallRoom(null)
+    setActiveCallTitle(null)
   }, [channel, landId, projectId, setContactQuery])
+
+  const defaultRoomKey =
+    conversationId ?? `${channel}-${projectId ?? landId ?? 'shared'}`
+
+  const joinCall = useCallback((roomKey: string, title?: string) => {
+    setActiveCallRoom(roomKey)
+    setActiveCallTitle(title ?? threadTitle)
+  }, [threadTitle])
+
+  const announceCall = useCallback(
+    (roomKey: string) => {
+      void sendMessage(buildPortalCallInvite(roomKey, threadTitle))
+    },
+    [sendMessage, threadTitle],
+  )
 
   const markRead = useCallback(
     (iso: string) => {
@@ -509,12 +530,22 @@ export function ChatWindow({
                 />
               </label>
             </div>
+            <ChatMeetingsPanel
+              channel={channel}
+              landId={landId}
+              projectId={projectId}
+              conversationId={conversationId}
+              onJoin={joinCall}
+            />
             <ChatCallPanel
-              roomKey={
-                conversationId ??
-                `${channel}-${projectId ?? landId ?? 'shared'}`
-              }
-              title={threadTitle}
+              roomKey={defaultRoomKey}
+              title={activeCallTitle ?? threadTitle}
+              activeRoomKey={activeCallRoom}
+              onCallStarted={announceCall}
+              onCallEnded={() => {
+                setActiveCallRoom(null)
+                setActiveCallTitle(null)
+              }}
             />
           </div>
         )}
@@ -571,6 +602,7 @@ export function ChatWindow({
                   isOwn={message.sender_id === user?.id}
                   currentUserId={user?.id}
                   adminUserId={adminUserId}
+                  onJoinCall={(roomKey) => joinCall(roomKey)}
                 />
               ))}
 

@@ -528,10 +528,13 @@ Deno.serve(async (req) => {
         return errorResponse(pwError.message, 500)
       }
 
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+
       await supabase
         .from('users')
         .update({
           must_reset_password: true,
+          temp_password_expires_at: expiresAt,
           updated_at: new Date().toISOString(),
         })
         .eq('id', profile.id)
@@ -539,13 +542,16 @@ Deno.serve(async (req) => {
       await writeUserAudit(supabase, admin.userId, 'user_temp_password_issued', profile.id, {
         email: profile.email,
         role: profile.role,
+        expires_at: expiresAt,
       })
 
       // One-time view — returned in this response only; not emailed.
       return jsonResponse({
         success: true,
         temporaryPassword,
-        message: 'Show this password once. The user must set a new password after sign-in.',
+        expiresAt,
+        message:
+          'Show this password once. It expires in 24 hours. The user must set a new password after sign-in.',
       })
     }
 
@@ -582,6 +588,7 @@ Deno.serve(async (req) => {
         .from('users')
         .update({
           must_reset_password: false,
+          temp_password_expires_at: null,
           updated_at: new Date().toISOString(),
         })
         .eq('id', profile.id)

@@ -32,6 +32,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
   const [attachMenuOpen, setAttachMenuOpen] = useState(false)
   const [recording, setRecording] = useState(false)
   const [recordSeconds, setRecordSeconds] = useState(0)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
 
   const imageInputRef = useRef<HTMLInputElement>(null)
   const docInputRef = useRef<HTMLInputElement>(null)
@@ -49,6 +50,24 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount cleanup only
   }, [])
+
+  useEffect(() => {
+    if (!attachment?.type.startsWith('audio/')) {
+      setPreviewUrl((current) => {
+        if (current) URL.revokeObjectURL(current)
+        return null
+      })
+      return
+    }
+    const url = URL.createObjectURL(attachment)
+    setPreviewUrl((current) => {
+      if (current) URL.revokeObjectURL(current)
+      return url
+    })
+    return () => {
+      URL.revokeObjectURL(url)
+    }
+  }, [attachment])
 
   const clearTimer = () => {
     if (timerRef.current != null) {
@@ -231,20 +250,33 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
       />
 
       {attachment ? (
-        <div className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-[13px]">
-          <span className="min-w-0 flex-1 truncate text-ink">
-            {attachment.name}
-            <span className="text-muted"> · {formatBytes(attachment.size)}</span>
-          </span>
-          <button
-            type="button"
-            className="rounded-md p-1 text-muted hover:bg-hover hover:text-ink"
-            aria-label="Remove attachment"
-            onClick={() => setAttachment(null)}
-            disabled={busy}
-          >
-            <X className="h-4 w-4" aria-hidden />
-          </button>
+        <div className="mb-3 space-y-2 rounded-lg border border-border bg-surface px-3 py-2 text-[13px]">
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-ink">
+              {attachment.name}
+              <span className="text-muted"> · {formatBytes(attachment.size)}</span>
+            </span>
+            <button
+              type="button"
+              className="rounded-md p-1 text-muted hover:bg-hover hover:text-ink"
+              aria-label="Remove attachment"
+              onClick={() => setAttachment(null)}
+              disabled={busy}
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+          {previewUrl && attachment.type.startsWith('audio/') ? (
+            <audio
+              controls
+              preload="metadata"
+              src={previewUrl}
+              className="w-full"
+              aria-label="Voice note preview"
+            >
+              <track kind="captions" />
+            </audio>
+          ) : null}
         </div>
       ) : null}
 
