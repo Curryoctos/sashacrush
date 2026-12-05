@@ -1336,6 +1336,14 @@ export interface Database {
         Args: Record<string, never>
         Returns: undefined
       }
+      clear_agent_pin: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      own_agent_has_pin: {
+        Args: Record<string, never>
+        Returns: boolean
+      }
       executive_deal_summaries: {
         Args: Record<string, never>
         Returns: {

@@ -16,7 +16,8 @@ interface UserDetailDrawerProps {
   onSaveName: (fullName: string) => void
   onIssueTempPassword?: () => void
   onSetSellerPasscode?: (passcode: string) => void
-  onSetAgentPin?: (pin: string) => void
+  /** Admin recovery only — clears PIN so the agent can set a new one. */
+  onClearAgentPin?: () => void
   oneTimeSecret?: string | null
 }
 
@@ -38,7 +39,7 @@ export function UserDetailDrawer({
   onSaveName,
   onIssueTempPassword,
   onSetSellerPasscode,
-  onSetAgentPin,
+  onClearAgentPin,
   oneTimeSecret = null,
 }: UserDetailDrawerProps) {
   if (!user) {
@@ -221,41 +222,25 @@ export function UserDetailDrawer({
           </section>
         ) : null}
 
-        {user.role === 'agent' && onSetAgentPin ? (
+        {user.role === 'agent' && onClearAgentPin ? (
           <section>
             <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted">
               Agent PIN
             </h3>
             <p className="mt-1 text-[12px] text-muted">
-              Optional quick PIN. Full password still works.
+              Agents set their own quick PIN from Account → Quick PIN. You can
+              only clear it here so they can create a new one.
             </p>
-            <form
-              className="mt-3 flex flex-wrap gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                const form = event.currentTarget
-                const input = form.elements.namedItem('pin') as HTMLInputElement
-                const value = input.value.trim()
-                if (value) {
-                  onSetAgentPin(value)
-                  form.reset()
-                }
-              }}
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="mt-3"
+              disabled={busy || !user.is_active}
+              onClick={onClearAgentPin}
             >
-              <input
-                name="pin"
-                className="ui-input min-w-[10rem] flex-1"
-                type="password"
-                minLength={4}
-                maxLength={12}
-                required
-                placeholder="4–12 digit PIN"
-                disabled={busy || !user.is_active}
-              />
-              <Button type="submit" size="sm" disabled={busy || !user.is_active}>
-                Save PIN
-              </Button>
-            </form>
+              Clear PIN
+            </Button>
           </section>
         ) : null}
       </div>

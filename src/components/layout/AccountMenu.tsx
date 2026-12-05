@@ -4,11 +4,13 @@ import {
   Check,
   ChevronRight,
   Contrast,
+  KeyRound,
   LogOut,
   MoreHorizontal,
   Palette,
 } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
+import { AgentPinSettings } from '@/features/auth/AgentPinSettings'
 import { cn } from '@/lib/cn'
 import {
   THEME_LABELS,
@@ -19,6 +21,7 @@ interface AccountMenuProps {
   portal: string
   email: string | null
   isAdmin?: boolean
+  isAgent?: boolean
   onSignOut?: () => void
 }
 
@@ -42,14 +45,15 @@ export function AccountMenu({
   portal,
   email,
   isAdmin = false,
+  isAgent = false,
   onSignOut,
 }: AccountMenuProps) {
   const { preference, setPreference } = useTheme()
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [pinOpen, setPinOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
 
-  // Non-admins only get light/dark; admin may still use system locally.
   const appearanceOptions: ThemePreference[] = isAdmin
     ? ['light', 'dark', 'system']
     : ['light', 'dark']
@@ -58,7 +62,6 @@ export function AccountMenu({
     if (!isAdmin && preference === 'system') {
       setPreference('light')
     }
-    // Coerce once when a non-admin still has a leftover system preference.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on role/preference gate
   }, [isAdmin])
 
@@ -71,12 +74,14 @@ export function AccountMenu({
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false)
         setAppearanceOpen(false)
+        setPinOpen(false)
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false)
         setAppearanceOpen(false)
+        setPinOpen(false)
       }
     }
 
@@ -105,6 +110,7 @@ export function AccountMenu({
         onClick={() => {
           setOpen((current) => !current)
           setAppearanceOpen(false)
+          setPinOpen(false)
         }}
       >
         <span
@@ -125,7 +131,10 @@ export function AccountMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute bottom-full left-0 z-50 mb-2 w-64 overflow-visible rounded-xl border border-border bg-surface-elevated py-1 shadow-lg"
+          className={cn(
+            'absolute bottom-full left-0 z-50 mb-2 overflow-visible rounded-xl border border-border bg-surface-elevated py-1 shadow-lg',
+            pinOpen ? 'w-72' : 'w-64',
+          )}
         >
           <div className="border-b border-border px-3 py-2.5">
             <p className="truncate text-[13px] font-medium capitalize text-ink">
@@ -143,7 +152,10 @@ export function AccountMenu({
                 'hover:bg-hover',
                 appearanceOpen && 'bg-hover',
               )}
-              onClick={() => setAppearanceOpen((current) => !current)}
+              onClick={() => {
+                setAppearanceOpen((current) => !current)
+                setPinOpen(false)
+              }}
               onMouseEnter={() => setAppearanceOpen(true)}
             >
               <Contrast className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
@@ -178,6 +190,38 @@ export function AccountMenu({
                     ) : null}
                   </button>
                 ))}
+              </div>
+            ) : null}
+
+            {isAgent ? (
+              <button
+                type="button"
+                role="menuitem"
+                className={cn(
+                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition',
+                  'hover:bg-hover',
+                  pinOpen && 'bg-hover',
+                )}
+                onClick={() => {
+                  setPinOpen((current) => !current)
+                  setAppearanceOpen(false)
+                }}
+              >
+                <KeyRound className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                <span className="flex-1">Quick PIN</span>
+                <ChevronRight className="h-3.5 w-3.5 text-muted" />
+              </button>
+            ) : null}
+
+            {isAgent && pinOpen ? (
+              <div className="border-t border-border px-3 py-3">
+                <AgentPinSettings
+                  compact
+                  onClose={() => {
+                    setPinOpen(false)
+                    setOpen(false)
+                  }}
+                />
               </div>
             ) : null}
 

@@ -12,7 +12,7 @@ import {
   useIssueTempPassword,
   useManagedUsers,
   useSendUserAccess,
-  useSetAgentPin,
+  useClearAgentPin,
   useSetSellerPasscode,
   useSetUserActive,
   useUpdateUser,
@@ -71,7 +71,7 @@ export function UsersBrowser() {
   const sendAccess = useSendUserAccess()
   const issueTempPassword = useIssueTempPassword()
   const setSellerPasscode = useSetSellerPasscode()
-  const setAgentPin = useSetAgentPin()
+  const clearAgentPin = useClearAgentPin()
 
   const [showCreate, setShowCreate] = useState(false)
   const [createEmail, setCreateEmail] = useState('')
@@ -91,7 +91,7 @@ export function UsersBrowser() {
     sendAccess.isPending ||
     issueTempPassword.isPending ||
     setSellerPasscode.isPending ||
-    setAgentPin.isPending ||
+    clearAgentPin.isPending ||
     confirmBusy
 
   const filtered = useMemo(
@@ -551,16 +551,16 @@ export function UsersBrowser() {
             }
           })()
         }}
-        onSetAgentPin={(pin) => {
+        onClearAgentPin={() => {
           if (!drawerUser) return
           void (async () => {
             setActionError(null)
             try {
-              await setAgentPin.mutateAsync({ userId: drawerUser.id, pin })
-              setFlash('Agent PIN saved.')
+              await clearAgentPin.mutateAsync(drawerUser.id)
+              setFlash('Agent PIN cleared — they can set a new one from Account.')
             } catch (err) {
               setActionError(
-                err instanceof Error ? err.message : 'Could not save PIN.',
+                err instanceof Error ? err.message : 'Could not clear PIN.',
               )
             }
           })()

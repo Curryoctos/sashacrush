@@ -287,8 +287,8 @@ export function LoginPage() {
             {mode === 'staff' && staffPanel === 'pin' && (
               <form onSubmit={handlePinSubmit} className="mt-5 space-y-4">
                 <p className="ui-hint">
-                  Agents can use a quick PIN set by an administrator. Full
-                  password still works.
+                  Agents set a quick PIN from Account → Quick PIN after signing
+                  in with their password. Full password still works.
                 </p>
                 <div className="ui-field">
                   <label htmlFor="pin-email" className="ui-label">

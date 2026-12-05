@@ -18,7 +18,7 @@ type ManageAction =
   | 'send_access'
   | 'issue_temp_password'
   | 'set_seller_passcode'
-  | 'set_agent_pin'
+  | 'clear_agent_pin'
 
 interface ManagePayload {
   action: ManageAction
@@ -593,9 +593,9 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true })
     }
 
-    if (body.action === 'set_agent_pin') {
-      if (!body.userId || typeof body.pin !== 'string') {
-        return errorResponse('userId and pin are required', 400)
+    if (body.action === 'clear_agent_pin') {
+      if (!body.userId) {
+        return errorResponse('userId is required', 400)
       }
 
       const { data: profile, error: profileError } = await supabase
@@ -608,15 +608,14 @@ Deno.serve(async (req) => {
         return errorResponse('Agent not found', 404)
       }
 
-      const { error: pinError } = await supabase.rpc('set_agent_pin', {
+      const { error: pinError } = await supabase.rpc('clear_agent_pin', {
         p_user_id: profile.id,
-        p_pin: body.pin,
       })
       if (pinError) {
         return errorResponse(pinError.message, 400)
       }
 
-      await writeUserAudit(supabase, admin.userId, 'agent_pin_set', profile.id, {
+      await writeUserAudit(supabase, admin.userId, 'agent_pin_cleared', profile.id, {
         email: profile.email,
       })
 

@@ -20,7 +20,7 @@ export type ManageUsersAction =
   | 'send_access'
   | 'issue_temp_password'
   | 'set_seller_passcode'
-  | 'set_agent_pin'
+  | 'clear_agent_pin'
 
 export interface CreateUserInput {
   email: string
@@ -166,13 +166,12 @@ export function useSetSellerPasscode() {
   })
 }
 
-export function useSetAgentPin() {
+export function useClearAgentPin() {
   return useMutation({
-    mutationFn: (input: { userId: string; pin: string }) =>
+    mutationFn: (userId: string) =>
       invokeManageUsers({
-        action: 'set_agent_pin',
-        userId: input.userId,
-        pin: input.pin,
+        action: 'clear_agent_pin',
+        userId,
       }),
   })
 }
