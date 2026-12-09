@@ -21,14 +21,21 @@ interface AgentOption {
   email: string
 }
 
+interface PaymentOption {
+  id: string
+  label: string
+}
+
 interface CargoShipmentListProps {
   shipments: CargoShipmentWithMeta[]
   isAdmin?: boolean
   userId?: string
   agents?: AgentOption[]
+  payments?: PaymentOption[]
   emptyTitle?: string
   onAdvance?: (shipment: CargoShipmentWithMeta) => Promise<void>
   onAssign?: (shipmentId: string, assigneeId: string | null) => Promise<void>
+  onLinkPayment?: (shipmentId: string, paymentId: string | null) => Promise<void>
   onApprove?: (shipment: CargoShipmentWithMeta, note?: string) => Promise<void>
 }
 
@@ -37,9 +44,11 @@ export function CargoShipmentList({
   isAdmin,
   userId,
   agents = [],
+  payments = [],
   emptyTitle = 'No shipments yet.',
   onAdvance,
   onAssign,
+  onLinkPayment,
   onApprove,
 }: CargoShipmentListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -91,8 +100,10 @@ export function CargoShipmentList({
                 isAdmin={isAdmin}
                 userId={userId}
                 agents={agents}
+                payments={payments}
                 onAdvance={onAdvance}
                 onAssign={onAssign}
+                onLinkPayment={onLinkPayment}
                 onApprove={onApprove}
               />
             ) : null}
@@ -108,16 +119,20 @@ function ShipmentDetail({
   isAdmin,
   userId,
   agents,
+  payments,
   onAdvance,
   onAssign,
+  onLinkPayment,
   onApprove,
 }: {
   shipment: CargoShipmentWithMeta
   isAdmin?: boolean
   userId?: string
   agents: AgentOption[]
+  payments: PaymentOption[]
   onAdvance?: CargoShipmentListProps['onAdvance']
   onAssign?: CargoShipmentListProps['onAssign']
+  onLinkPayment?: CargoShipmentListProps['onLinkPayment']
   onApprove?: CargoShipmentListProps['onApprove']
 }) {
   const docs = useCargoDocuments(shipment.id)
@@ -196,17 +211,38 @@ function ShipmentDetail({
         </div>
       ) : null}
 
-      {shipment.project_title || shipment.payment_id ? (
-        <p className="text-sm text-muted">
-          {shipment.project_title ? (
-            <span>Project · {shipment.project_title}</span>
-          ) : null}
-          {shipment.project_title && shipment.payment_id ? ' · ' : null}
-          {shipment.payment_id ? (
-            <span className="font-mono text-[12px]">
-              Payout {shipment.payment_id.slice(0, 8)}…
-            </span>
-          ) : null}
+      {shipment.project_title ? (
+        <p className="text-sm text-muted">Project · {shipment.project_title}</p>
+      ) : null}
+
+      {isAdmin && onLinkPayment ? (
+        <label className="block max-w-lg space-y-1.5">
+          <span className="ui-label">Linked seller payout</span>
+          <select
+            className="ui-input"
+            value={shipment.payment_id ?? ''}
+            disabled={busy}
+            onChange={(event) => {
+              void run(() =>
+                onLinkPayment(shipment.id, event.target.value || null),
+              )
+            }}
+          >
+            <option value="">No payout linked</option>
+            {payments.map((payment) => (
+              <option key={payment.id} value={payment.id}>
+                {payment.label}
+              </option>
+            ))}
+          </select>
+          <p className="ui-hint">
+            Tie this shipment to a confirmed (or pending) deal payment from
+            Finance.
+          </p>
+        </label>
+      ) : shipment.payment_id ? (
+        <p className="text-sm text-muted font-mono text-[12px]">
+          Payout {shipment.payment_id.slice(0, 8)}…
         </p>
       ) : null}
 

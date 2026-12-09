@@ -137,7 +137,7 @@ export function CommunityBoardPage({ compact = false }: { compact?: boolean }) {
         <Card>
           <p className="text-sm font-medium text-muted">
             {user ? (
-              'Your account cannot post here. Join as a community member to contribute.'
+              'Staff and seller accounts browse here but do not post. Use a community membership to contribute on the board.'
             ) : (
               <>
                 <Link

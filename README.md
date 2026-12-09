@@ -36,12 +36,22 @@ Open [http://localhost:5173](http://localhost:5173).
 | Executive | `executive@sashacrush.com` | Password: `changeme-local-only` |
 | Seller | `seller@sashacrush.com` | Magic link (check Mailpit at http://127.0.0.1:54324) |
 
-Staff accounts (admin / agent / executive) sign in with email + password.
-Staff MFA (TOTP enroll + challenge) is implemented but **deferred** — `StaffMfaGate` currently passes through.
+Staff accounts (admin / agent / executive) sign in with email + password, then TOTP MFA.
+
+- **Production builds** require MFA by default (`isStaffMfaRequired`).
+- Override with `VITE_STAFF_MFA_REQUIRED=true|false`.
+- Local Vite (`npm run dev`) leaves MFA off unless you set the env to `true`.
+- Portal chrome stays hidden until enrollment + AAL2 succeed.
 
 Local Supabase: TOTP is enabled in `supabase/config.toml` (`auth.mfa.totp.enroll_enabled`). After changing it, restart with `npx supabase stop && npx supabase start`.
 
 Hosted Supabase: Dashboard → Authentication → MFA → enable **Authenticator app (TOTP)**.
+
+Verify MFA against Auth with:
+
+```bash
+npm run test:mfa
+```
 
 ## Scripts
 
@@ -56,6 +66,7 @@ Hosted Supabase: Dashboard → Authentication → MFA → enable **Authenticator
 | `npm run test:unit` | Unit tests only (excludes integration + e2e) |
 | `npm run test:integration` | RLS integration tests (requires local Supabase) |
 | `npm run test:e2e` | Puppeteer smoke tests (requires preview server) |
+| `npm run test:mfa` | Live staff TOTP enroll/challenge against Supabase Auth |
 | `npm run deploy:functions` | Deploy all Edge Functions to linked project |
 
 ## Project structure
@@ -108,7 +119,7 @@ Protected routes require Supabase Auth with role-based RLS.
 - **Media vault** — Private video upload (admin) and playback (executive)
 - **Chat** — Realtime seller/admin messaging and executive staff channel
 - **Notifications** — Resend emails via Edge Functions; see `supabase/functions/WEBHOOKS.md`
-- **MFA** — Staff TOTP/AAL2 ready (`/mfa-setup`, `/mfa-challenge`) but gate is off until re-enabled
+- **MFA** — Staff TOTP/AAL2 required in production (`StaffPortalFrame`, `/mfa-setup`, `/mfa-challenge`)
 - **Audit log** — Automatic trail for land, payment, document, and user lifecycle changes
 
 ## Environment variables

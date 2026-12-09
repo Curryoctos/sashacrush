@@ -21,6 +21,7 @@ export function AdminCargoPage() {
     createShipment,
     advanceStatus,
     assignAgent,
+    linkPayment,
   } = useCargoShipments()
 
   const projectsQuery = useQuery({
@@ -36,6 +37,47 @@ export function AdminCargoPage() {
     },
   })
 
+  const paymentsQuery = useQuery({
+    queryKey: ['cargo-payment-options'],
+    queryFn: async () => {
+      const { data, error: queryError } = await supabase
+        .from('payments')
+        .select('id, amount_usd, status, created_at, land_id')
+        .in('status', ['pending', 'confirmed'])
+        .order('created_at', { ascending: false })
+        .limit(80)
+      if (queryError) throw queryError
+
+      const landIds = [
+        ...new Set(
+          (data ?? [])
+            .map((row) => row.land_id)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ]
+      const titleByLand = new Map<string, string>()
+      if (landIds.length > 0) {
+        const { data: lands } = await supabase
+          .from('land_records')
+          .select('id, title')
+          .in('id', landIds)
+        for (const land of lands ?? []) {
+          titleByLand.set(land.id, land.title)
+        }
+      }
+
+      return (data ?? []).map((row) => {
+        const title = row.land_id
+          ? titleByLand.get(row.land_id) ?? 'Deal'
+          : 'Payment'
+        return {
+          id: row.id as string,
+          label: `${title} · $${Number(row.amount_usd).toLocaleString()} · ${row.status} · ${String(row.id).slice(0, 8)}`,
+        }
+      })
+    },
+  })
+
   const [showCreate, setShowCreate] = useState(false)
   const [origin, setOrigin] = useState('Shenzhen, China')
   const [destination, setDestination] = useState('Nebraska, USA')
@@ -43,6 +85,7 @@ export function AdminCargoPage() {
   const [expectedAt, setExpectedAt] = useState('')
   const [assigneeId, setAssigneeId] = useState('')
   const [projectId, setProjectId] = useState('')
+  const [paymentId, setPaymentId] = useState('')
   const [busy, setBusy] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -58,10 +101,12 @@ export function AdminCargoPage() {
         expectedAt,
         assigneeId: assigneeId || null,
         projectId: projectId || null,
+        paymentId: paymentId || null,
       })
       notifySuccess('Shipment created.')
       setDescription('')
       setProjectId('')
+      setPaymentId('')
       setShowCreate(false)
     } catch (err) {
       const message =
@@ -207,7 +252,30 @@ export function AdminCargoPage() {
               </select>
               <p className="ui-hint">
                 Prefer a cargo_import project so fundraising and this shipment
-                stay tied together. Link a seller payout later from Finance.
+                stay tied together.
+              </p>
+            </div>
+            <div className="ui-field">
+              <label htmlFor="cargo-payment" className="ui-label">
+                Linked seller payout (optional)
+              </label>
+              <select
+                id="cargo-payment"
+                className="ui-input"
+                value={paymentId}
+                disabled={busy || paymentsQuery.isLoading}
+                onChange={(event) => setPaymentId(event.target.value)}
+              >
+                <option value="">No payout link</option>
+                {(paymentsQuery.data ?? []).map((payment) => (
+                  <option key={payment.id} value={payment.id}>
+                    {payment.label}
+                  </option>
+                ))}
+              </select>
+              <p className="ui-hint">
+                Optional — connect this import to a deal payment. You can also
+                link or change it on an existing shipment.
               </p>
             </div>
             {formError ? (
@@ -238,6 +306,7 @@ export function AdminCargoPage() {
           shipments={shipments}
           isAdmin
           agents={agentsQuery.data ?? []}
+          payments={paymentsQuery.data ?? []}
           emptyTitle={
             showCreate
               ? 'No cargo shipments yet.'
@@ -250,6 +319,12 @@ export function AdminCargoPage() {
           onAssign={async (shipmentId, nextAssignee) => {
             await assignAgent(shipmentId, nextAssignee)
             notifySuccess('Assignee updated.')
+          }}
+          onLinkPayment={async (shipmentId, nextPaymentId) => {
+            await linkPayment(shipmentId, nextPaymentId)
+            notifySuccess(
+              nextPaymentId ? 'Payout linked to shipment.' : 'Payout link cleared.',
+            )
           }}
         />
       ) : null}

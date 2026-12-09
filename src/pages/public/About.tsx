@@ -8,7 +8,7 @@ const STEPS = [
   },
   {
     title: 'Contribute or settle a deal',
-    body: 'Supporters contribute via card, mobile money, wire, or crypto. Staff settle land payouts with Stripe or Flutterwave — amounts are verified server-side.',
+    body: 'Card contributions checkout instantly via Stripe. Mobile money, wire, and crypto create a pending pledge that staff confirm when funds land. Land payouts settle with Stripe or Flutterwave — amounts are verified server-side.',
   },
   {
     title: 'Receipts, not promises',

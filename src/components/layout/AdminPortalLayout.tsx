@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { StaffMfaGate } from '@/components/auth/StaffMfaGate'
+import { StaffPortalFrame } from '@/components/auth/StaffPortalFrame'
 import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { PortalShell } from '@/components/layout/PortalShell'
 import { useAdminUnreadMessages } from '@/features/dashboard/useAdminDashboardStats'
@@ -25,16 +25,19 @@ export function AdminPortalLayout() {
   }
 
   return (
-    <PortalShell
-      portal="Admin Portal"
-      navItems={navItems}
-      headerActions={<NotificationCenter />}
-      onSignOut={handleSignOut}
-    >
-      <StaffMfaGate
-        mfaSetupPath="/admin/mfa-setup"
-        mfaChallengePath="/admin/mfa-challenge"
-      />
-    </PortalShell>
+    <StaffPortalFrame
+      mfaSetupPath="/admin/mfa-setup"
+      mfaChallengePath="/admin/mfa-challenge"
+      shell={(outlet) => (
+        <PortalShell
+          portal="Admin Portal"
+          navItems={navItems}
+          headerActions={<NotificationCenter />}
+          onSignOut={handleSignOut}
+        >
+          {outlet}
+        </PortalShell>
+      )}
+    />
   )
 }

@@ -1,14 +1,20 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Card, Stat, StatGrid } from '@/components/ui/Card'
 import { EmptyState, PageHeader } from '@/components/ui/PageHeader'
 import { useExecutiveDeal } from '@/features/deals/useDealSummary'
+import { LandMapPanel } from '@/features/maps/components/LandMapPanel'
+import { usePhotos } from '@/features/photos/usePhotos'
 import { formatUsd } from '@/lib/land-records'
 import { formatSupabaseError } from '@/lib/supabase-errors'
 
 export function ExecutiveDealPage() {
   const { landId = '' } = useParams()
   const dealQuery = useExecutiveDeal(landId)
+  const { photos, getPhotoUrl, isLoading: photosLoading } = usePhotos(
+    landId || null,
+  )
 
   return (
     <div className="ui-page">
@@ -16,7 +22,7 @@ export function ExecutiveDealPage() {
         backTo="/executive/deals"
         backLabel="Portfolio"
         title="Deal Summary"
-        description="Portfolio status for senior staff. Site maps, photos, and Uber live in the Agent portal."
+        description="Portfolio status, site map, and field photos for senior staff."
       />
 
       {dealQuery.isLoading && (
@@ -81,6 +87,39 @@ export function ExecutiveDealPage() {
             />
           </StatGrid>
 
+          <LandMapPanel
+            landId={landId}
+            canEditBoundary={false}
+            showPhotoPins
+            title="Site map"
+            description="Read-only parcel view with GPS field pins."
+          />
+
+          <Card>
+            <h3 className="ui-section-title">Field photos</h3>
+            <p className="mt-1 text-[13px] text-muted">
+              Latest site captures for this deal (read-only).
+            </p>
+            {photosLoading ? (
+              <p className="mt-3 text-[13px] text-muted">Loading photos…</p>
+            ) : null}
+            {!photosLoading && photos.length === 0 ? (
+              <p className="mt-3 text-[13px] text-muted">No photos yet.</p>
+            ) : null}
+            {photos.length > 0 ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {photos.slice(0, 9).map((photo) => (
+                  <ExecutivePhotoThumb
+                    key={photo.id}
+                    filePath={photo.file_path}
+                    isOverview={photo.is_overview === true}
+                    getPhotoUrl={getPhotoUrl}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </Card>
+
           <div className="flex flex-wrap gap-2">
             <Link to="/executive/communications">
               <Button>Open messages</Button>
@@ -91,6 +130,50 @@ export function ExecutiveDealPage() {
             and documents. Seller deal threads stay in admin/agent/seller chat.
           </p>
         </>
+      )}
+    </div>
+  )
+}
+
+function ExecutivePhotoThumb({
+  filePath,
+  isOverview,
+  getPhotoUrl,
+}: {
+  filePath: string | null
+  isOverview: boolean
+  getPhotoUrl: (path: string) => Promise<string>
+}) {
+  const [url, setUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!filePath) return
+    let cancelled = false
+    void getPhotoUrl(filePath)
+      .then((signed) => {
+        if (!cancelled) setUrl(signed)
+      })
+      .catch(() => {
+        if (!cancelled) setUrl(null)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [filePath, getPhotoUrl])
+
+  return (
+    <div className="relative overflow-hidden rounded-lg border border-border bg-surface">
+      {isOverview ? (
+        <span className="absolute left-2 top-2 z-10 rounded bg-ink/80 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-ink-inverse">
+          Overview
+        </span>
+      ) : null}
+      {url ? (
+        <img src={url} alt="" className="h-36 w-full object-cover" />
+      ) : (
+        <div className="flex h-36 items-center justify-center text-[12px] text-muted">
+          Loading…
+        </div>
       )}
     </div>
   )

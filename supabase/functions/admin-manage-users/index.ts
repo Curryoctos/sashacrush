@@ -348,6 +348,12 @@ Deno.serve(async (req) => {
       }
 
       if (body.role !== undefined) {
+        if (body.role === 'community') {
+          return errorResponse(
+            'Community members register themselves — cannot assign that role here',
+            400,
+          )
+        }
         if (!isValidRole(body.role)) {
           return errorResponse('Invalid role', 400)
         }

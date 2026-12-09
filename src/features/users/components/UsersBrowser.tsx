@@ -21,7 +21,7 @@ import {
 import { useUserWorkspace, type StatusFilter } from '@/features/users/useUserWorkspace'
 import {
   USER_ROLE_LABELS,
-  USER_ROLE_ORDER,
+  CREATE_USER_ROLES,
   evaluateDeactivate,
   evaluateRoleChange,
 } from '@/features/users/userRoles'
@@ -343,7 +343,7 @@ export function UsersBrowser() {
                   value={createRole}
                   onChange={(e) => setCreateRole(e.target.value as UserRole)}
                 >
-                  {USER_ROLE_ORDER.map((role) => (
+                  {CREATE_USER_ROLES.map((role) => (
                     <option key={role} value={role}>
                       {USER_ROLE_LABELS[role]}
                     </option>

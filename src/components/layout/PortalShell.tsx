@@ -117,6 +117,15 @@ export function PortalShell({
             isAdmin={user?.role === 'admin'}
             isAgent={user?.role === 'agent'}
             isSeller={user?.role === 'seller'}
+            mfaSetupPath={
+              user?.role === 'admin'
+                ? '/admin/mfa-setup'
+                : user?.role === 'executive'
+                  ? '/executive/mfa-setup'
+                  : user?.role === 'agent'
+                    ? '/agent/mfa-setup'
+                    : null
+            }
             onSignOut={onSignOut}
           />
         </div>

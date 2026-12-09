@@ -9,6 +9,7 @@ import {
   LogOut,
   MoreHorizontal,
   Palette,
+  Shield,
 } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { AgentPinSettings } from '@/features/auth/AgentPinSettings'
@@ -28,6 +29,8 @@ interface AccountMenuProps {
   isAdmin?: boolean
   isAgent?: boolean
   isSeller?: boolean
+  /** Staff MFA setup route (admin / executive / agent). */
+  mfaSetupPath?: string | null
   /** Hide appearance (e.g. community header uses a simpler menu). */
   showAppearance?: boolean
   /** Sidebar uses up; header menus use down. */
@@ -57,6 +60,7 @@ export function AccountMenu({
   isAdmin = false,
   isAgent = false,
   isSeller = false,
+  mfaSetupPath = null,
   showAppearance = true,
   menuPlacement = 'up',
   onSignOut,
@@ -300,6 +304,18 @@ export function AccountMenu({
               <div className="border-t border-border px-3 py-3">
                 <AgentPinSettings compact onClose={closeCredential} />
               </div>
+            ) : null}
+
+            {mfaSetupPath ? (
+              <Link
+                to={mfaSetupPath}
+                role="menuitem"
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition hover:bg-hover"
+                onClick={() => setOpen(false)}
+              >
+                <Shield className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                Security (MFA)
+              </Link>
             ) : null}
 
             {isAdmin ? (

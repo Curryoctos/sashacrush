@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { StaffMfaGate } from '@/components/auth/StaffMfaGate'
+import { StaffPortalFrame } from '@/components/auth/StaffPortalFrame'
 import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { PortalShell } from '@/components/layout/PortalShell'
 import { useAuth } from '@/hooks/useAuth'
@@ -16,16 +16,19 @@ export function ExecutivePortalLayout() {
   }
 
   return (
-    <PortalShell
-      portal="Executive Portal"
-      navItems={EXECUTIVE_NAV}
-      headerActions={<NotificationCenter />}
-      onSignOut={handleSignOut}
-    >
-      <StaffMfaGate
-        mfaSetupPath="/executive/mfa-setup"
-        mfaChallengePath="/executive/mfa-challenge"
-      />
-    </PortalShell>
+    <StaffPortalFrame
+      mfaSetupPath="/executive/mfa-setup"
+      mfaChallengePath="/executive/mfa-challenge"
+      shell={(outlet) => (
+        <PortalShell
+          portal="Executive Portal"
+          navItems={EXECUTIVE_NAV}
+          headerActions={<NotificationCenter />}
+          onSignOut={handleSignOut}
+        >
+          {outlet}
+        </PortalShell>
+      )}
+    />
   )
 }

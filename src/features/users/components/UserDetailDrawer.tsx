@@ -2,7 +2,11 @@ import { Badge, statusTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Drawer } from '@/components/ui/Drawer'
 import type { ManagedUser } from '@/features/users/useManagedUsers'
-import { USER_ROLE_LABELS, USER_ROLE_ORDER } from '@/features/users/userRoles'
+import {
+  CREATE_USER_ROLES,
+  USER_ROLE_LABELS,
+  USER_ROLE_ORDER,
+} from '@/features/users/userRoles'
 import type { UserRole } from '@/types'
 
 interface UserDetailDrawerProps {
@@ -122,12 +126,21 @@ export function UserDetailDrawer({
               disabled={busy || isSelf}
               onChange={(event) => onRoleChange(event.target.value as UserRole)}
             >
-              {USER_ROLE_ORDER.map((role) => (
-                <option key={role} value={role}>
+              {(user.role === 'community'
+                ? (['community', ...CREATE_USER_ROLES] as UserRole[])
+                : CREATE_USER_ROLES
+              ).map((role) => (
+                <option key={role} value={role} disabled={role === 'community'}>
                   {USER_ROLE_LABELS[role]}
                 </option>
               ))}
             </select>
+            {user.role === 'community' ? (
+              <p className="mt-1 text-[12px] text-muted">
+                Community accounts self-register. You can deactivate them or
+                promote into a portal role.
+              </p>
+            ) : null}
           </label>
         </section>
 

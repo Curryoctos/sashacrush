@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { StaffMfaGate } from '@/components/auth/StaffMfaGate'
+import { StaffPortalFrame } from '@/components/auth/StaffPortalFrame'
 import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { PortalShell } from '@/components/layout/PortalShell'
 import { useAuth } from '@/hooks/useAuth'
@@ -16,16 +16,19 @@ export function AgentPortalLayout() {
   }
 
   return (
-    <PortalShell
-      portal="Agent Portal"
-      navItems={AGENT_NAV}
-      headerActions={<NotificationCenter />}
-      onSignOut={handleSignOut}
-    >
-      <StaffMfaGate
-        mfaSetupPath="/agent/mfa-setup"
-        mfaChallengePath="/agent/mfa-challenge"
-      />
-    </PortalShell>
+    <StaffPortalFrame
+      mfaSetupPath="/agent/mfa-setup"
+      mfaChallengePath="/agent/mfa-challenge"
+      shell={(outlet) => (
+        <PortalShell
+          portal="Agent Portal"
+          navItems={AGENT_NAV}
+          headerActions={<NotificationCenter />}
+          onSignOut={handleSignOut}
+        >
+          {outlet}
+        </PortalShell>
+      )}
+    />
   )
 }
