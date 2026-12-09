@@ -116,6 +116,7 @@ export function PortalShell({
             email={user?.email ?? null}
             isAdmin={user?.role === 'admin'}
             isAgent={user?.role === 'agent'}
+            isSeller={user?.role === 'seller'}
             onSignOut={onSignOut}
           />
         </div>

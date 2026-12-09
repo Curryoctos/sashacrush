@@ -197,7 +197,8 @@ export function UserDetailDrawer({
               Seller passcode
             </h3>
             <p className="mt-1 text-[12px] text-muted">
-              Simple sign-in code for sellers who prefer not to use email links.
+              Sellers set their own passcode from Account → Passcode. Use this
+              only for recovery if they are locked out.
             </p>
             <form
               className="mt-3 flex flex-wrap gap-2"

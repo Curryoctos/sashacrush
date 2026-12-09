@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from 'react-router-dom'
+import { AccountMenu } from '@/components/layout/AccountMenu'
 import { BrandMark } from '@/components/ui/BrandMark'
 import { useAuth } from '@/hooks/useAuth'
 import { cn } from '@/lib/cn'
@@ -44,16 +45,15 @@ export function CommunityLayout() {
               </Link>
             ) : null}
             {user ? (
-              <>
-                <span className="px-2.5 text-muted">{user.email}</span>
-                <button
-                  type="button"
-                  className="rounded-lg px-2.5 py-1.5 text-muted hover:bg-hover hover:text-ink"
-                  onClick={() => void signOut()}
-                >
-                  Sign out
-                </button>
-              </>
+              <div className="relative ml-1 w-52">
+                <AccountMenu
+                  portal="Community"
+                  email={user.email}
+                  showAppearance
+                  menuPlacement="down"
+                  onSignOut={() => void signOut()}
+                />
+              </div>
             ) : (
               <>
                 <Link

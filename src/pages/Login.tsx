@@ -31,7 +31,9 @@ export function LoginPage() {
   const [magicLinkSent, setMagicLinkSent] = useState(false)
   const [resetSent, setResetSent] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const [sellerMethod, setSellerMethod] = useState<'magic' | 'passcode'>('magic')
+  const [sellerMethod, setSellerMethod] = useState<'magic' | 'passcode' | 'forgot'>(
+    'magic',
+  )
 
   if (!isLoading && needsPasswordSetup) {
     return <Navigate to="/set-password" replace />
@@ -390,7 +392,7 @@ export function LoginPage() {
 
             {mode === 'seller' && (
               <div className="mt-5 space-y-4">
-                <div className="flex gap-2 text-[12px]">
+                <div className="flex flex-wrap gap-2 text-[12px]">
                   <button
                     type="button"
                     className={
@@ -401,6 +403,7 @@ export function LoginPage() {
                     onClick={() => {
                       setSellerMethod('magic')
                       setError(null)
+                      setResetSent(false)
                     }}
                   >
                     Magic link
@@ -417,9 +420,27 @@ export function LoginPage() {
                       setSellerMethod('passcode')
                       setError(null)
                       setMagicLinkSent(false)
+                      setResetSent(false)
                     }}
                   >
                     Passcode
+                  </button>
+                  <span className="text-muted">·</span>
+                  <button
+                    type="button"
+                    className={
+                      sellerMethod === 'forgot'
+                        ? 'font-medium text-ink'
+                        : 'text-muted hover:text-ink'
+                    }
+                    onClick={() => {
+                      setSellerMethod('forgot')
+                      setError(null)
+                      setMagicLinkSent(false)
+                      setResetSent(false)
+                    }}
+                  >
+                    Forgot passcode?
                   </button>
                 </div>
 
@@ -462,11 +483,13 @@ export function LoginPage() {
                       </p>
                     )}
                   </form>
-                ) : (
+                ) : null}
+
+                {sellerMethod === 'passcode' ? (
                   <form onSubmit={handleSellerPasscodeSubmit} className="space-y-4">
                     <p className="ui-hint">
-                      Use the passcode your administrator set for this seller
-                      account.
+                      Use the passcode you set from Account → Passcode after
+                      signing in (magic link works for the first time).
                     </p>
                     <div className="ui-field">
                       <label htmlFor="seller-passcode-email" className="ui-label">
@@ -505,7 +528,46 @@ export function LoginPage() {
                       {submitting ? 'Signing in…' : 'Continue with passcode'}
                     </Button>
                   </form>
-                )}
+                ) : null}
+
+                {sellerMethod === 'forgot' ? (
+                  <form onSubmit={handleForgotSubmit} className="space-y-4">
+                    <p className="ui-hint">
+                      We’ll email a reset link. After you set a new passcode,
+                      sign in here with Passcode or use a magic link.
+                    </p>
+                    <div className="ui-field">
+                      <label htmlFor="seller-forgot-email" className="ui-label">
+                        Email
+                      </label>
+                      <input
+                        id="seller-forgot-email"
+                        type="email"
+                        autoComplete="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        className="ui-input"
+                        placeholder="seller@example.com"
+                        disabled={resetSent}
+                      />
+                    </div>
+                    {resetSent ? (
+                      <p className="ui-alert-success">
+                        If this email is registered, a reset link is on the way.
+                      </p>
+                    ) : (
+                      <Button
+                        type="submit"
+                        disabled={submitting}
+                        className="w-full"
+                        size="lg"
+                      >
+                        {submitting ? 'Sending…' : 'Send reset link'}
+                      </Button>
+                    )}
+                  </form>
+                ) : null}
               </div>
             )}
 

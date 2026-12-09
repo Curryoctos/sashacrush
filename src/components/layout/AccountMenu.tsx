@@ -5,23 +5,33 @@ import {
   ChevronRight,
   Contrast,
   KeyRound,
+  Lock,
   LogOut,
   MoreHorizontal,
   Palette,
 } from 'lucide-react'
 import { useTheme } from '@/contexts/ThemeProvider'
 import { AgentPinSettings } from '@/features/auth/AgentPinSettings'
+import { ChangePasswordSettings } from '@/features/auth/ChangePasswordSettings'
+import { SellerPasscodeSettings } from '@/features/auth/SellerPasscodeSettings'
 import { cn } from '@/lib/cn'
 import {
   THEME_LABELS,
   type ThemePreference,
 } from '@/lib/theme'
 
+type CredentialPanel = 'password' | 'pin' | 'passcode' | null
+
 interface AccountMenuProps {
   portal: string
   email: string | null
   isAdmin?: boolean
   isAgent?: boolean
+  isSeller?: boolean
+  /** Hide appearance (e.g. community header uses a simpler menu). */
+  showAppearance?: boolean
+  /** Sidebar uses up; header menus use down. */
+  menuPlacement?: 'up' | 'down'
   onSignOut?: () => void
 }
 
@@ -46,17 +56,22 @@ export function AccountMenu({
   email,
   isAdmin = false,
   isAgent = false,
+  isSeller = false,
+  showAppearance = true,
+  menuPlacement = 'up',
   onSignOut,
 }: AccountMenuProps) {
   const { preference, setPreference } = useTheme()
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
-  const [pinOpen, setPinOpen] = useState(false)
+  const [credentialPanel, setCredentialPanel] = useState<CredentialPanel>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
   const appearanceOptions: ThemePreference[] = isAdmin
     ? ['light', 'dark', 'system']
     : ['light', 'dark']
+
+  const panelOpen = credentialPanel !== null
 
   useEffect(() => {
     if (!isAdmin && preference === 'system') {
@@ -74,14 +89,14 @@ export function AccountMenu({
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false)
         setAppearanceOpen(false)
-        setPinOpen(false)
+        setCredentialPanel(null)
       }
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false)
         setAppearanceOpen(false)
-        setPinOpen(false)
+        setCredentialPanel(null)
       }
     }
 
@@ -92,6 +107,11 @@ export function AccountMenu({
       document.removeEventListener('keydown', onKeyDown)
     }
   }, [open])
+
+  const closeCredential = () => {
+    setCredentialPanel(null)
+    setOpen(false)
+  }
 
   const name = displayNameFromEmail(email)
   const initial = initialsFromEmail(email)
@@ -110,7 +130,7 @@ export function AccountMenu({
         onClick={() => {
           setOpen((current) => !current)
           setAppearanceOpen(false)
-          setPinOpen(false)
+          setCredentialPanel(null)
         }}
       >
         <span
@@ -132,8 +152,9 @@ export function AccountMenu({
         <div
           role="menu"
           className={cn(
-            'absolute bottom-full left-0 z-50 mb-2 overflow-visible rounded-xl border border-border bg-surface-elevated py-1 shadow-lg',
-            pinOpen ? 'w-72' : 'w-64',
+            'absolute left-0 z-50 overflow-visible rounded-xl border border-border bg-surface-elevated py-1 shadow-lg',
+            menuPlacement === 'up' ? 'bottom-full mb-2' : 'top-full mt-2 right-0 left-auto',
+            panelOpen ? 'w-72' : 'w-64',
           )}
         >
           <div className="border-b border-border px-3 py-2.5">
@@ -144,53 +165,101 @@ export function AccountMenu({
           </div>
 
           <div className="relative py-1">
-            <button
-              type="button"
-              role="menuitem"
-              className={cn(
-                'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition',
-                'hover:bg-hover',
-                appearanceOpen && 'bg-hover',
-              )}
-              onClick={() => {
-                setAppearanceOpen((current) => !current)
-                setPinOpen(false)
-              }}
-              onMouseEnter={() => setAppearanceOpen(true)}
-            >
-              <Contrast className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
-              <span className="flex-1">Appearance</span>
-              <span className="text-[12px] text-muted">
-                {THEME_LABELS[preference === 'system' && !isAdmin ? 'light' : preference]}
-              </span>
-              <ChevronRight className="h-3.5 w-3.5 text-muted" />
-            </button>
+            {showAppearance ? (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={cn(
+                    'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition',
+                    'hover:bg-hover',
+                    appearanceOpen && 'bg-hover',
+                  )}
+                  onClick={() => {
+                    setAppearanceOpen((current) => !current)
+                    setCredentialPanel(null)
+                  }}
+                  onMouseEnter={() => setAppearanceOpen(true)}
+                >
+                  <Contrast className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                  <span className="flex-1">Appearance</span>
+                  <span className="text-[12px] text-muted">
+                    {THEME_LABELS[preference === 'system' && !isAdmin ? 'light' : preference]}
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-muted" />
+                </button>
 
-            {appearanceOpen ? (
-              <div
-                role="menu"
-                className="absolute bottom-0 left-full z-50 ml-1 w-44 overflow-hidden rounded-xl border border-border bg-surface-elevated py-1 shadow-lg"
-              >
-                {appearanceOptions.map((option) => (
-                  <button
-                    key={option}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={preference === option}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition hover:bg-hover"
-                    onClick={() => {
-                      setPreference(option)
-                      setAppearanceOpen(false)
-                      setOpen(false)
-                    }}
+                {appearanceOpen ? (
+                  <div
+                    role="menu"
+                    className="absolute bottom-0 left-full z-50 ml-1 w-44 overflow-hidden rounded-xl border border-border bg-surface-elevated py-1 shadow-lg"
                   >
-                    <span className="flex-1">{THEME_LABELS[option]}</span>
-                    {preference === option ? (
-                      <Check className="h-3.5 w-3.5 text-ink" strokeWidth={2.5} />
-                    ) : null}
-                  </button>
-                ))}
-              </div>
+                    {appearanceOptions.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={preference === option}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-ink transition hover:bg-hover"
+                        onClick={() => {
+                          setPreference(option)
+                          setAppearanceOpen(false)
+                          setOpen(false)
+                        }}
+                      >
+                        <span className="flex-1">{THEME_LABELS[option]}</span>
+                        {preference === option ? (
+                          <Check className="h-3.5 w-3.5 text-ink" strokeWidth={2.5} />
+                        ) : null}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {!isSeller ? (
+              <button
+                type="button"
+                role="menuitem"
+                className={cn(
+                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition',
+                  'hover:bg-hover',
+                  credentialPanel === 'password' && 'bg-hover',
+                )}
+                onClick={() => {
+                  setCredentialPanel((current) =>
+                    current === 'password' ? null : 'password',
+                  )
+                  setAppearanceOpen(false)
+                }}
+              >
+                <Lock className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                <span className="flex-1">Change password</span>
+                <ChevronRight className="h-3.5 w-3.5 text-muted" />
+              </button>
+            ) : null}
+
+            {isSeller ? (
+              <button
+                type="button"
+                role="menuitem"
+                className={cn(
+                  'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition',
+                  'hover:bg-hover',
+                  credentialPanel === 'passcode' && 'bg-hover',
+                )}
+                onClick={() => {
+                  setCredentialPanel((current) =>
+                    current === 'passcode' ? null : 'passcode',
+                  )
+                  setAppearanceOpen(false)
+                }}
+              >
+                <KeyRound className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
+                <span className="flex-1">Passcode</span>
+                <ChevronRight className="h-3.5 w-3.5 text-muted" />
+              </button>
             ) : null}
 
             {isAgent ? (
@@ -200,10 +269,12 @@ export function AccountMenu({
                 className={cn(
                   'flex w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] text-ink transition',
                   'hover:bg-hover',
-                  pinOpen && 'bg-hover',
+                  credentialPanel === 'pin' && 'bg-hover',
                 )}
                 onClick={() => {
-                  setPinOpen((current) => !current)
+                  setCredentialPanel((current) =>
+                    current === 'pin' ? null : 'pin',
+                  )
                   setAppearanceOpen(false)
                 }}
               >
@@ -213,15 +284,21 @@ export function AccountMenu({
               </button>
             ) : null}
 
-            {isAgent && pinOpen ? (
+            {credentialPanel === 'password' ? (
               <div className="border-t border-border px-3 py-3">
-                <AgentPinSettings
-                  compact
-                  onClose={() => {
-                    setPinOpen(false)
-                    setOpen(false)
-                  }}
-                />
+                <ChangePasswordSettings compact onClose={closeCredential} />
+              </div>
+            ) : null}
+
+            {credentialPanel === 'passcode' ? (
+              <div className="border-t border-border px-3 py-3">
+                <SellerPasscodeSettings compact onClose={closeCredential} />
+              </div>
+            ) : null}
+
+            {credentialPanel === 'pin' ? (
+              <div className="border-t border-border px-3 py-3">
+                <AgentPinSettings compact onClose={closeCredential} />
               </div>
             ) : null}
 
