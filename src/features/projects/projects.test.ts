@@ -283,6 +283,7 @@ describe('project RLS (integration)', () => {
         method: 'manual',
         status: 'pending',
         rate_used: 3700,
+        disbursement_reason: 'Integration test seller payout for Mubende land',
       })
       .select('id')
       .single()
