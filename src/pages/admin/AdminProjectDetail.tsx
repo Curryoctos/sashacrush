@@ -119,7 +119,7 @@ export function AdminProjectDetailPage() {
 
     if (row.method === 'crypto') {
       const ok = window.confirm(
-        `Verify this crypto contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nFunding increases only after the transfer is confirmed on Ethereum.`,
+        `Verify this crypto contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nFunding increases only after the transfer is confirmed.`,
       )
       if (!ok) return
 
@@ -138,7 +138,7 @@ export function AdminProjectDetailPage() {
         setMsg(message)
         return
       }
-      setMsg('Crypto contribution verified on-chain and confirmed.')
+      setMsg('Crypto contribution verified and confirmed.')
       await contributionsQuery.refetch()
       void queryClient.invalidateQueries({ queryKey: ['project', slug] })
       return
@@ -615,7 +615,16 @@ export function AdminProjectDetailPage() {
                   >
                     <div className="min-w-0">
                       <p className="text-[14px] font-medium text-ink">
-                        {formatUsd(Number(row.amount_usd))} · {row.method}
+                        {formatUsd(Number(row.amount_usd))} ·{' '}
+                        {row.method === 'stripe'
+                          ? 'Card'
+                          : row.method === 'mobile_money'
+                            ? 'Mobile money'
+                            : row.method === 'crypto'
+                              ? 'Crypto'
+                              : row.method === 'wire'
+                                ? 'Wire'
+                                : row.method}
                       </p>
                       <p className="text-[12px] text-muted">
                         {row.contributor_name} · {row.reference} ·{' '}
@@ -633,7 +642,7 @@ export function AdminProjectDetailPage() {
                             onClick={() => void confirmContribution(row.id)}
                           >
                             {row.method === 'crypto'
-                              ? 'Verify on-chain'
+                              ? 'Verify transfer'
                               : 'Confirm offline'}
                           </Button>
                           <Button
@@ -671,12 +680,10 @@ export function AdminProjectDetailPage() {
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Internal notes…"
           />
-          <Button
-            variant="secondary"
-            onClick={() => setMsg('Notes saved for this session.')}
-          >
-            Save notes
-          </Button>
+          <p className="ui-hint">
+            Notes here are not stored yet — use Documents or Updates for lasting
+            records.
+          </p>
         </section>
       )}
 

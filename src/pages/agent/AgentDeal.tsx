@@ -6,11 +6,14 @@ import {
 } from '@/features/deals/DealJourneyStrip'
 import { DealSummaryPanel } from '@/features/deals/DealSummaryPanel'
 import { useDealSummary } from '@/features/deals/useDealSummary'
+import { LinkedProjectCard } from '@/features/projects/components/LandProjectBridge'
+import { useLandLinkedProject } from '@/features/projects/useLandLinkedProject'
 import { formatSupabaseError } from '@/lib/supabase-errors'
 
 export function AgentDealPage() {
   const { landId = '' } = useParams()
   const dealQuery = useDealSummary(landId, true)
+  const { project: linkedProject } = useLandLinkedProject(landId || null)
 
   const journey = useMemo((): DealJourneyStep[] => {
     if (!dealQuery.data) return []
@@ -58,11 +61,20 @@ export function AgentDealPage() {
       {dealQuery.data && (
         <div className="space-y-4">
           <DealJourneyStrip steps={journey} />
-          <div className="ui-page pb-0">
+          <div className="ui-page pb-0 space-y-3">
             <p className="text-sm text-muted">
               Same seller thread as admin and seller portals — send text, voice
               notes, gallery photos, or documents from Messages.
             </p>
+            {linkedProject ? (
+              <LinkedProjectCard
+                projectId={linkedProject.id}
+                projectTitle={linkedProject.title}
+                projectSlug={linkedProject.slug}
+                showPurchases={false}
+                portal="agent"
+              />
+            ) : null}
           </div>
           <DealSummaryPanel
             deal={dealQuery.data}

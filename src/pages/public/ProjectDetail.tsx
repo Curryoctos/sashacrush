@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertCircle,
   Camera,
@@ -27,8 +27,10 @@ import {
   projectStatusTone,
 } from '@/features/projects/projectVisuals'
 import { useProject } from '@/features/projects/useProject'
+import { useAuth } from '@/hooks/useAuth'
 import { formatDate, formatUsd } from '@/lib/formatters'
 import { cn } from '@/lib/cn'
+import { formatSupabaseError } from '@/lib/supabase-errors'
 import { supabase } from '@/lib/supabase'
 import type { Document } from '@/types/documents'
 import type { LandPhoto } from '@/types/photos'
@@ -46,6 +48,8 @@ function daysRemaining(target: string | null): number | null {
 export function ProjectDetailPage() {
   const { slug = '' } = useParams()
   const [searchParams, setSearchParams] = useSearchParams()
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
   const { project, participants, updates, milestones, isLoading, error } =
     useProject(slug)
   const [tab, setTab] = useState<Tab>('about')
@@ -54,26 +58,36 @@ export function ProjectDetailPage() {
   const [contributionBanner, setContributionBanner] = useState<string | null>(
     null,
   )
+  const [followBusy, setFollowBusy] = useState(false)
+  const [followError, setFollowError] = useState<string | null>(null)
+  const [followDone, setFollowDone] = useState(false)
+
+  const canBrowseMedia = Boolean(user)
 
   useEffect(() => {
     const contribution = searchParams.get('contribution')
     if (!contribution) return
     if (contribution === 'success') {
       setContributionBanner(
-        'Card payment submitted. Funding updates after Stripe confirms the charge.',
+        'Card payment submitted. Funding updates after the charge is confirmed.',
       )
+      if (slug) {
+        void queryClient.invalidateQueries({ queryKey: ['project', slug] })
+      }
     } else if (contribution === 'cancel') {
-      setContributionBanner('Checkout cancelled. No contribution was recorded as paid.')
+      setContributionBanner(
+        'Checkout cancelled. No contribution was recorded as paid.',
+      )
     }
     const next = new URLSearchParams(searchParams)
     next.delete('contribution')
     next.delete('id')
     setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams])
+  }, [searchParams, setSearchParams, queryClient, slug])
 
   const photosQuery = useQuery({
     queryKey: ['project-photos', project?.id],
-    enabled: Boolean(project?.id),
+    enabled: Boolean(project?.id) && canBrowseMedia,
     queryFn: async () => {
       const { data, error: qErr } = await supabase
         .from('photos')
@@ -89,7 +103,7 @@ export function ProjectDetailPage() {
 
   const docsQuery = useQuery({
     queryKey: ['project-documents', project?.id],
-    enabled: Boolean(project?.id),
+    enabled: Boolean(project?.id) && canBrowseMedia,
     queryFn: async () => {
       const { data, error: qErr } = await supabase
         .from('documents')
@@ -105,7 +119,13 @@ export function ProjectDetailPage() {
   })
 
   const roleCounts = useMemo(() => {
-    const counts = { investor: 0, follower: 0, collaborator: 0 }
+    const counts = {
+      investor: 0,
+      contributor: 0,
+      follower: 0,
+      collaborator: 0,
+      counterpart: 0,
+    }
     for (const p of participants) {
       if (p.role in counts) {
         counts[p.role as keyof typeof counts] += 1
@@ -113,6 +133,47 @@ export function ProjectDetailPage() {
     }
     return counts
   }, [participants])
+
+  const alreadyFollowing = useMemo(
+    () =>
+      Boolean(
+        user &&
+          participants.some(
+            (p) => p.user_id === user.id && p.role === 'follower',
+          ),
+      ),
+    [participants, user],
+  )
+
+  const followProject = async () => {
+    if (!user) {
+      setFollowError('Sign in to follow this project.')
+      return
+    }
+    if (!project) return
+    setFollowBusy(true)
+    setFollowError(null)
+    try {
+      const { error: followErr } = await supabase
+        .from('project_participants')
+        .upsert(
+          {
+            project_id: project.id,
+            user_id: user.id,
+            role: 'follower',
+            notes: null,
+          },
+          { onConflict: 'project_id,user_id' },
+        )
+      if (followErr) throw followErr
+      setFollowDone(true)
+      await queryClient.invalidateQueries({ queryKey: ['project', slug] })
+    } catch (err) {
+      setFollowError(formatSupabaseError(err as Error))
+    } finally {
+      setFollowBusy(false)
+    }
+  }
 
   if (isLoading) {
     return <p className="text-[13px] text-muted">Loading project…</p>
@@ -151,8 +212,12 @@ export function ProjectDetailPage() {
     { id: 'about', label: 'About' },
     { id: 'updates', label: 'Updates' },
     { id: 'milestones', label: 'Milestones' },
-    { id: 'photos', label: 'Photos' },
-    { id: 'documents', label: 'Documents' },
+    ...(canBrowseMedia
+      ? ([
+          { id: 'photos', label: 'Photos' },
+          { id: 'documents', label: 'Documents' },
+        ] as { id: Tab; label: string }[])
+      : []),
   ]
 
   const openDoc = async (doc: Document) => {
@@ -164,6 +229,21 @@ export function ProjectDetailPage() {
       window.open(data.signedUrl, '_blank', 'noopener,noreferrer')
     }
   }
+
+  const fundingBox = (
+    <FundingBox
+      goal={goal}
+      raised={raised}
+      pct={pct}
+      days={days}
+      backers={roleCounts.investor + roleCounts.contributor}
+      onFund={() => setContributeOpen(true)}
+      onFollow={() => void followProject()}
+      followBusy={followBusy}
+      followDone={followDone || alreadyFollowing}
+      followError={followError}
+    />
+  )
 
   return (
     <div className="space-y-6">
@@ -210,16 +290,7 @@ export function ProjectDetailPage() {
             </p>
           </header>
 
-          <div className="ui-panel p-4 lg:hidden">
-            <FundingBox
-              goal={goal}
-              raised={raised}
-              pct={pct}
-              days={days}
-              backers={roleCounts.investor}
-              onFund={() => setContributeOpen(true)}
-            />
-          </div>
+          <div className="ui-panel p-4 lg:hidden">{fundingBox}</div>
 
           <div className="flex gap-1 overflow-x-auto border-b border-border">
             {tabs.map((t) => (
@@ -290,8 +361,9 @@ export function ProjectDetailPage() {
                 </div>
               </div>
               <p className="text-muted">
-                {roleCounts.investor} investors · {roleCounts.follower}{' '}
-                followers · {roleCounts.collaborator} collaborators
+                {roleCounts.investor + roleCounts.contributor} backers ·{' '}
+                {roleCounts.follower} followers · {roleCounts.collaborator}{' '}
+                collaborators
               </p>
             </div>
           )}
@@ -301,7 +373,7 @@ export function ProjectDetailPage() {
               {updates.length === 0 ? (
                 <EmptyState
                   title="No updates posted yet"
-                  description="Follow this project to be notified when updates arrive."
+                  description="Project updates will appear here when the team posts progress."
                 />
               ) : (
                 updates.map((update) => {
@@ -350,7 +422,10 @@ export function ProjectDetailPage() {
                 {completedMilestones} of {milestones.length} milestones completed
               </p>
               {milestones.length === 0 ? (
-                <EmptyState title="No milestones yet" />
+                <EmptyState
+                  title="No milestones yet"
+                  description="Milestones will appear as the project team publishes them."
+                />
               ) : (
                 <ol className="relative space-y-5 border-l border-border pl-6">
                   {milestones.map((m) => (
@@ -397,7 +472,7 @@ export function ProjectDetailPage() {
             </div>
           )}
 
-          {tab === 'photos' && (
+          {tab === 'photos' && canBrowseMedia && (
             <div>
               {(photosQuery.data ?? []).length === 0 ? (
                 <EmptyState
@@ -437,10 +512,13 @@ export function ProjectDetailPage() {
             </div>
           )}
 
-          {tab === 'documents' && (
+          {tab === 'documents' && canBrowseMedia && (
             <div className="space-y-2">
               {(docsQuery.data ?? []).length === 0 ? (
-                <EmptyState title="No public documents available yet." />
+                <EmptyState
+                  title="No documents yet"
+                  description="Documents appear here when staff share project paperwork."
+                />
               ) : (
                 (docsQuery.data ?? []).map((doc) => (
                   <div
@@ -472,14 +550,7 @@ export function ProjectDetailPage() {
 
         <aside className="hidden lg:block">
           <div className="sticky top-6 space-y-4 rounded-xl border border-border bg-surface-elevated p-4">
-            <FundingBox
-              goal={goal}
-              raised={raised}
-              pct={pct}
-              days={days}
-              backers={roleCounts.investor}
-              onFund={() => setContributeOpen(true)}
-            />
+            {fundingBox}
             <div>
               <p className="mb-2 text-[12px] font-medium text-muted">
                 Recent contributors
@@ -512,7 +583,10 @@ export function ProjectDetailPage() {
       <ContributeModal
         open={contributeOpen}
         project={project}
-        onClose={() => setContributeOpen(false)}
+        onClose={() => {
+          setContributeOpen(false)
+          void queryClient.invalidateQueries({ queryKey: ['project', slug] })
+        }}
       />
 
       {photoDialog ? (
@@ -545,6 +619,10 @@ function FundingBox({
   days,
   backers,
   onFund,
+  onFollow,
+  followBusy,
+  followDone,
+  followError,
 }: {
   goal: number
   raised: number
@@ -552,6 +630,10 @@ function FundingBox({
   days: number | null
   backers: number
   onFund: () => void
+  onFollow: () => void
+  followBusy: boolean
+  followDone: boolean
+  followError: string | null
 }) {
   return (
     <div className="space-y-3">
@@ -579,9 +661,19 @@ function FundingBox({
       <Button className="w-full" onClick={onFund}>
         Support this project
       </Button>
-      <Button variant="secondary" className="w-full">
-        Follow project
+      <Button
+        variant="secondary"
+        className="w-full"
+        disabled={followBusy || followDone}
+        onClick={onFollow}
+      >
+        {followDone ? 'Following' : followBusy ? 'Following…' : 'Follow project'}
       </Button>
+      {followError ? (
+        <p className="text-[12px] text-danger" role="alert">
+          {followError}
+        </p>
+      ) : null}
     </div>
   )
 }

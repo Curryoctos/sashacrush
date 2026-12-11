@@ -6,13 +6,13 @@ export function ExecutiveFundingPage() {
     <div className="ui-page">
       <PageHeader
         title="Funding projects"
-        description="All active and public projects — read-only portfolio view."
+        description="Published funding projects across the portfolio — read-only."
         backTo="/executive/portfolio"
         backLabel="Portfolio"
       />
       <ProjectsPortfolioPanel
         detailBasePath="/executive/funding"
-        emptyDescription="When admin publishes projects, they appear here for executives."
+        emptyDescription="Published funding projects appear here."
       />
     </div>
   )

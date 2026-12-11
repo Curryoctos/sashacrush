@@ -199,6 +199,37 @@ export function AdminProjectsPage() {
       return
     }
     const created = await createProject({ ...form, status })
+    const chips = [...participantChips]
+    if (chips.length > 0) {
+      const emails = chips.map((chip) => chip.email.toLowerCase())
+      const { data: matchedUsers } = await supabase
+        .from('users')
+        .select('id, email')
+        .in('email', emails)
+      const byEmail = new Map(
+        (matchedUsers ?? []).map((row) => [
+          (row.email ?? '').toLowerCase(),
+          row.id,
+        ]),
+      )
+      const rows = chips
+        .map((chip) => {
+          const userId = byEmail.get(chip.email.toLowerCase())
+          if (!userId) return null
+          return {
+            project_id: created.id,
+            user_id: userId,
+            role: chip.role,
+            invited_by: created.created_by ?? null,
+          }
+        })
+        .filter((row): row is NonNullable<typeof row> => row != null)
+      if (rows.length > 0) {
+        await supabase.from('project_participants').upsert(rows, {
+          onConflict: 'project_id,user_id',
+        })
+      }
+    }
     resetSheet()
     navigate(`${FUNDING_BASE}/${created.slug}`)
   }
@@ -786,10 +817,7 @@ function ProjectRow({
       <td>
         <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="ghost" onClick={onView}>
-            View
-          </Button>
-          <Button size="sm" variant="ghost" onClick={onView}>
-            Edit
+            Open
           </Button>
         </div>
       </td>

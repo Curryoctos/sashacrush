@@ -142,6 +142,7 @@ export function ProjectLibraryShell({
         <LinkedLandCard
           landId={project.land_id}
           landTitle={linkedLandQuery.data.title}
+          roleBase={portal === 'agent' ? '/agent' : '/admin'}
         />
       ) : null}
 

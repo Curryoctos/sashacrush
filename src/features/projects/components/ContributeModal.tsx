@@ -110,7 +110,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
       const hash = cryptoTxHash.trim().toLowerCase()
       if (!/^0x[a-f0-9]{64}$/.test(hash)) {
         setSubmitError(
-          'Paste the Ethereum transaction hash after sending USDT/ETH/WBTC to the treasury.',
+          'Paste the transaction ID after sending USDT, ETH, or WBTC to the company wallet address.',
         )
         return
       }
@@ -348,18 +348,22 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
             <div className="space-y-3">
               {(
                 [
-                  ['card', 'Card or Apple Pay', 'via Stripe Checkout'],
+                  ['card', 'Card or Apple Pay', 'Secure card checkout'],
                   [
                     'mobile_money',
                     'Mobile Money',
-                    'Record phone + network — funding rises after admin verifies receipt',
+                    'Record phone + network — funding rises after staff verify receipt',
                   ],
-                  ['wire', 'Wire Transfer', 'Recorded with a unique reference — admin confirms offline'],
+                  [
+                    'wire',
+                    'Wire Transfer',
+                    'Recorded with a unique reference — staff confirm offline',
+                  ],
                   [
                     'crypto',
                     'Crypto',
                     treasuryAddress
-                      ? 'Send to treasury, then paste tx hash'
+                      ? 'Send crypto, then paste the transaction hash'
                       : 'Not available on this site',
                   ],
                 ] as const
@@ -385,8 +389,8 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
 
               {method === 'card' ? (
                 <p className="rounded-lg bg-surface px-3 py-2 text-[12px] text-muted">
-                  You will be redirected to Stripe Checkout. Funding updates after
-                  the card payment is confirmed.
+                  You’ll continue to a secure card page. Funding updates after
+                  the payment succeeds.
                 </p>
               ) : null}
               {method === 'mobile_money' ? (
@@ -418,8 +422,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                     <>
                       <p>
                         Send ~{formatUsd(amount)} ({formatUgx(ugxAmount)}) in
-                        USDT, ETH, or WBTC on <strong>Ethereum mainnet</strong>{' '}
-                        to{' '}
+                        USDT, ETH, or WBTC on the Ethereum network to{' '}
                         <span className="font-mono text-ink">
                           {shortenAddress(treasuryAddress)}
                         </span>
@@ -432,7 +435,8 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                         onChange={(e) => setCryptoTxHash(e.target.value)}
                       />
                       <p>
-                        Funding rises only after admin on-chain verification.
+                        Funding updates after staff confirm your transfer on the
+                        blockchain.
                       </p>
                     </>
                   ) : (
@@ -466,7 +470,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                   {busy
                     ? 'Working…'
                     : method === 'card'
-                      ? 'Continue to Stripe'
+                      ? 'Continue to card payment'
                       : 'Submit contribution'}
                 </Button>
               </div>

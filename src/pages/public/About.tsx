@@ -8,7 +8,7 @@ const STEPS = [
   },
   {
     title: 'Contribute or settle a deal',
-    body: 'Card contributions checkout instantly. Mobile money and wire create a pending pledge that staff confirm when funds land. Crypto deposits go to company capital — sellers are paid separately via mobile money or wire.',
+    body: 'Card and confirmed pledges raise the public project goal. Mobile money and wire stay pending until staff verify funds. Company-capital crypto and seller payouts are separate staff flows — not the public fundraising meter.',
   },
   {
     title: 'Receipts, not promises',

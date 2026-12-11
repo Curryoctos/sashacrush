@@ -53,6 +53,8 @@ interface LinkedProjectCardProps {
   projectTitle: string
   projectSlug: string
   showPurchases?: boolean
+  /** Portal that owns the project detail deep-link. */
+  portal?: 'admin' | 'agent' | 'executive'
 }
 
 /** Shown on a land deal when a funding project is linked. */
@@ -61,7 +63,15 @@ export function LinkedProjectCard({
   projectTitle,
   projectSlug,
   showPurchases = true,
+  portal = 'admin',
 }: LinkedProjectCardProps) {
+  const projectPath =
+    portal === 'agent'
+      ? `/agent/projects/${encodeURIComponent(projectSlug)}`
+      : portal === 'executive'
+        ? `/executive/funding/${encodeURIComponent(projectSlug)}`
+        : `/admin/funding/${encodeURIComponent(projectSlug)}`
+
   return (
     <aside className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface px-4 py-3">
       <div className="flex min-w-0 items-start gap-3">
@@ -82,12 +92,12 @@ export function LinkedProjectCard({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to={`/admin/funding/${encodeURIComponent(projectSlug)}`}>
+        <Link to={projectPath}>
           <Button variant="secondary" size="sm">
             Open project
           </Button>
         </Link>
-        {showPurchases ? (
+        {showPurchases && portal === 'admin' ? (
           <Link to={projectPurchasesPath(projectId, 'collect')}>
             <Button size="sm">
               Seller payouts

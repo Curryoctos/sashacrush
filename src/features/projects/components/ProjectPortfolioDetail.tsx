@@ -147,7 +147,9 @@ export function ProjectPortfolioDetail({
           Participants ({participants.length})
         </h2>
         {participants.length === 0 ? (
-          <p className="text-[13px] text-muted">No participants listed yet.</p>
+          <p className="text-[13px] text-muted">
+            Participants appear after invites or contributions.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
             {participants.map((p) => (
@@ -170,7 +172,9 @@ export function ProjectPortfolioDetail({
           Milestones ({completed}/{milestones.length})
         </h2>
         {milestones.length === 0 ? (
-          <p className="text-[13px] text-muted">No milestones yet.</p>
+          <p className="text-[13px] text-muted">
+            Milestones appear when project staff publish phases.
+          </p>
         ) : (
           <ul className="space-y-2">
             {milestones.map((m) => (
@@ -192,7 +196,9 @@ export function ProjectPortfolioDetail({
       <section className="ui-panel space-y-3 p-5 sm:p-6">
         <h2 className="ui-section-title">Updates ({updates.length})</h2>
         {updates.length === 0 ? (
-          <p className="text-[13px] text-muted">No updates posted yet.</p>
+          <p className="text-[13px] text-muted">
+            Updates appear when project staff post progress.
+          </p>
         ) : (
           <ul className="space-y-3">
             {updates.slice(0, 8).map((u) => (
