@@ -68,7 +68,7 @@ export function checkoutCtaLabel(choice: PaymentChoice, amountUsd: number | null
     case 'manual':
       return 'Create WU / Venmo / Wire reference'
     case 'crypto':
-      return 'Open Crypto pay → Convert and Pay'
+      return 'Open Crypto → Convert to capital first'
   }
 }
 
@@ -81,7 +81,7 @@ export function checkoutProviderHint(choice: PaymentChoice): string {
     case 'manual':
       return 'C-15: generates a unique WU-{project}-{timestamp} code for Western Union, Venmo, SendUp, or bank wire. Confirm after funds land — that mints the receipt.'
     case 'crypto':
-      return 'Convert crypto under Finance → Crypto pay (Convert and Pay). On-chain transfer funds the deal payment and receipt.'
+      return 'Deposit crypto to company capital under Finance → Crypto capital, then pay the seller here with MoMo or wire. Crypto does not mint a seller receipt by itself.'
   }
 }
 
@@ -97,16 +97,19 @@ export function requiresProviderConfirm(method: PaymentMethod | null | undefined
 export function isAwaitingManualConfirm(status: string, method: PaymentMethod | null): boolean {
   return (
     (status === 'pending' || status === 'pending_manual') &&
-    (method === 'manual' || method === 'crypto')
+    method === 'manual'
   )
 }
 
-/** Staff can confirm only offline rails (manual / crypto), never Flutterwave/Stripe. */
+/** Staff can confirm only offline manual rails — never Flutterwave/Stripe/crypto capital. */
 export function isConfirmablePending(
   status: string,
   method: PaymentMethod | null | undefined,
 ): boolean {
   if (status !== 'pending' && status !== 'pending_manual') {
+    return false
+  }
+  if (method === 'crypto') {
     return false
   }
   return !requiresProviderConfirm(method)

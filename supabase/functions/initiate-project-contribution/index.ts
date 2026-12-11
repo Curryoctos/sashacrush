@@ -21,6 +21,8 @@ interface Payload {
   isAnonymous?: boolean
   payerPhone?: string
   mobileMoneyNetwork?: 'mtn' | 'airtel'
+  /** Required for crypto: Ethereum tx hash of transfer to company treasury. */
+  cryptoTxHash?: string
 }
 
 function normalizeEmail(email: string): string {
@@ -71,6 +73,9 @@ Deno.serve(async (req) => {
     const payerPhone =
       typeof payload.payerPhone === 'string' ? payload.payerPhone.trim() || null : null
     const mobileMoneyNetwork = payload.mobileMoneyNetwork ?? null
+    const cryptoTxHashRaw =
+      typeof payload.cryptoTxHash === 'string' ? payload.cryptoTxHash.trim() : ''
+    const cryptoTxHash = cryptoTxHashRaw ? cryptoTxHashRaw.toLowerCase() : null
 
     if (!projectId) {
       return errorResponse('projectId is required', 400)
@@ -89,6 +94,20 @@ Deno.serve(async (req) => {
     }
     if (method === 'mobile_money' && !payerPhone) {
       return errorResponse('Phone number is required for mobile money', 400)
+    }
+    if (method === 'crypto') {
+      if (!cryptoTxHash || !/^0x[a-f0-9]{64}$/.test(cryptoTxHash)) {
+        return errorResponse(
+          'Crypto contributions require a valid Ethereum transaction hash (0x…64 hex).',
+          400,
+        )
+      }
+      if (!getEnv('CRYPTO_TREASURY_ADDRESS')?.trim()) {
+        return errorResponse(
+          'Crypto contributions are not configured (CRYPTO_TREASURY_ADDRESS).',
+          503,
+        )
+      }
     }
     if (method === 'stripe' && !getStripeSecretKey()) {
       return errorResponse('STRIPE_SECRET_KEY is not configured', 503)
@@ -152,11 +171,12 @@ Deno.serve(async (req) => {
       status: 'pending',
       payer_phone: method === 'mobile_money' ? payerPhone : null,
       mobile_money_network: method === 'mobile_money' ? mobileMoneyNetwork : null,
+      crypto_tx_hash: method === 'crypto' ? cryptoTxHash : null,
       notes:
         method === 'wire'
           ? 'Awaiting wire transfer reconciliation'
           : method === 'crypto'
-            ? 'Awaiting on-chain transfer reconciliation'
+            ? 'Awaiting on-chain verification before funding is raised'
             : method === 'mobile_money'
               ? 'Awaiting mobile money confirmation'
               : null,

@@ -39,6 +39,9 @@ supabase secrets set STRIPE_SECRET_KEY=sk_test_...
 supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...
 supabase secrets set FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...
 supabase secrets set FLUTTERWAVE_WEBHOOK_HASH=<dashboard-secret-hash>
+# Crypto treasury (must match VITE_CRYPTO_TREASURY_ADDRESS)
+supabase secrets set CRYPTO_TREASURY_ADDRESS=0xYourChecksummedTreasury
+# Optional: supabase secrets set ETH_RPC_URL=https://...
 ```
 
 Optional: `RESEND_FROM_EMAIL=notifications@sashacrush.com`
@@ -129,7 +132,7 @@ If you deploy with Vercel/Netlify, set the same `VITE_*` values in that host’s
    - Fund Flutterwave UGX balance before MoMo tests
    - Failed transfers mark the payout `failed` and free available-to-pay-out
 5. Chat message → email alert + in-app notification bell (DB trigger + optional notify-* email)
-6. Public project contribute → Stripe Checkout (card) or pending reference (wire/MoMo/crypto); webhook confirms card → `funding_raised_usd` updates
+6. Public project contribute → Stripe Checkout (card) or pending reference (wire/MoMo); crypto requires treasury tx hash then admin `confirm-crypto-contribution` (webhook confirms card → `funding_raised_usd`). Admin crypto capital: wallet → Convert to capital → `verify-crypto-deposit` credits company capital; seller payouts stay MoMo/wire.
 7. Community register at `/community/register` (edge fn `register-community-member`, `verify_jwt=false`)
 
 ## 6. CI

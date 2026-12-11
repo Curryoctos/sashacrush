@@ -1,13 +1,24 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { StaffPortalFrame } from '@/components/auth/StaffPortalFrame'
 import { NotificationCenter } from '@/components/notifications/NotificationCenter'
 import { PortalShell } from '@/components/layout/PortalShell'
+import { useAgentUnreadMessages } from '@/features/dashboard/useAgentUnreadMessages'
 import { useAuth } from '@/hooks/useAuth'
 import { AGENT_NAV } from '@/lib/portal-nav'
 
 export function AgentPortalLayout() {
   const navigate = useNavigate()
   const { signOut } = useAuth()
+  const unreadMessages = useAgentUnreadMessages()
+
+  const navItems = useMemo(
+    () =>
+      AGENT_NAV.map((item) =>
+        item.to === '/agent/chat' ? { ...item, badge: unreadMessages } : item,
+      ),
+    [unreadMessages],
+  )
 
   const handleSignOut = () => {
     void signOut().then(() => {
@@ -22,7 +33,7 @@ export function AgentPortalLayout() {
       shell={(outlet) => (
         <PortalShell
           portal="Agent Portal"
-          navItems={AGENT_NAV}
+          navItems={navItems}
           headerActions={<NotificationCenter />}
           onSignOut={handleSignOut}
         >

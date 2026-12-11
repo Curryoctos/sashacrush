@@ -43,6 +43,24 @@ describe('computeCompanyCapital', () => {
     )
     expect(capital.availableUsd).toBe(0)
   })
+
+  it('includes confirmed crypto treasury deposits in raised capital', () => {
+    expect(
+      computeCompanyCapital(
+        [{ amount_usd: 40_000, status: 'confirmed' }],
+        [{ amount_usd: 10_000, status: 'confirmed' }],
+        [
+          { amount_usd: 5_000, status: 'confirmed' },
+          { amount_usd: 2_000, status: 'submitted' },
+        ],
+      ),
+    ).toEqual({
+      raisedUsd: 45_000,
+      pendingCapitalUsd: 0,
+      disbursedUsd: 10_000,
+      availableUsd: 35_000,
+    })
+  })
 })
 
 describe('capitalShortfallWarning', () => {

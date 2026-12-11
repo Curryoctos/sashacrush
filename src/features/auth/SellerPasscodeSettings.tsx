@@ -2,6 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { useAuth } from '@/hooks/useAuth'
+import { supabase } from '@/lib/supabase'
+
+const MIN_PASSCODE = 8
 
 interface SellerPasscodeSettingsProps {
   onClose?: () => void
@@ -10,13 +13,14 @@ interface SellerPasscodeSettingsProps {
 
 /**
  * Sellers own their sign-in passcode (same as auth password).
- * Works after magic-link or passcode sign-in — no admin required.
+ * Requires current passcode before rotation.
  */
 export function SellerPasscodeSettings({
   onClose,
   compact,
 }: SellerPasscodeSettingsProps) {
   const { user, updatePassword } = useAuth()
+  const [current, setCurrent] = useState('')
   const [passcode, setPasscode] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
@@ -31,19 +35,36 @@ export function SellerPasscodeSettings({
     event.preventDefault()
     setError(null)
     setSaved(false)
+    const currentTrim = current.trim()
     const next = passcode.trim()
-    if (next.length < 4) {
-      setError('Passcode must be at least 4 characters.')
+    if (currentTrim.length < 1) {
+      setError('Enter your current passcode.')
+      return
+    }
+    if (next.length < MIN_PASSCODE) {
+      setError(`Passcode must be at least ${MIN_PASSCODE} characters.`)
       return
     }
     if (next !== confirm.trim()) {
       setError('Passcodes do not match.')
       return
     }
+    if (next === currentTrim) {
+      setError('Choose a different passcode from the current one.')
+      return
+    }
 
     setBusy(true)
     try {
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email: user.email,
+        password: currentTrim,
+      })
+      if (verifyError) {
+        throw new Error('Current passcode is incorrect.')
+      }
       await updatePassword(next)
+      setCurrent('')
       setPasscode('')
       setConfirm('')
       setSaved(true)
@@ -65,6 +86,19 @@ export function SellerPasscodeSettings({
 
       <form className="space-y-3" onSubmit={(e) => void handleSave(e)}>
         <div className="ui-field">
+          <label htmlFor="seller-current-passcode" className="ui-label">
+            Current passcode
+          </label>
+          <PasswordInput
+            id="seller-current-passcode"
+            autoComplete="current-password"
+            required
+            value={current}
+            onChange={(e) => setCurrent(e.target.value)}
+            disabled={busy}
+          />
+        </div>
+        <div className="ui-field">
           <label htmlFor="seller-self-passcode" className="ui-label">
             New passcode
           </label>
@@ -72,10 +106,10 @@ export function SellerPasscodeSettings({
             id="seller-self-passcode"
             autoComplete="new-password"
             required
-            minLength={4}
+            minLength={MIN_PASSCODE}
             value={passcode}
             onChange={(e) => setPasscode(e.target.value)}
-            placeholder="At least 4 characters"
+            placeholder={`At least ${MIN_PASSCODE} characters`}
             disabled={busy}
           />
         </div>
@@ -87,7 +121,7 @@ export function SellerPasscodeSettings({
             id="seller-self-passcode-confirm"
             autoComplete="new-password"
             required
-            minLength={4}
+            minLength={MIN_PASSCODE}
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             placeholder="Repeat passcode"

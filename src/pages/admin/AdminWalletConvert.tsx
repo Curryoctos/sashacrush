@@ -6,6 +6,7 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { useWallet } from '@/features/wallet/WalletProvider'
 import {
+  CRYPTO_ASSET_LABELS,
   ETHEREUM_MAINNET_CHAIN_ID,
   type CryptoAsset,
 } from '@/features/wallet/constants'
@@ -14,7 +15,10 @@ import {
   formatRateTimestamp,
 } from '@/features/wallet/displayRates'
 import { getTreasuryAddress } from '@/features/wallet/sendTransfer'
-import { settleCryptoConversion } from '@/features/wallet/settleCryptoConversion'
+import {
+  recoverCryptoDeposit,
+  settleCryptoConversion,
+} from '@/features/wallet/settleCryptoConversion'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
 import { formatUgx, formatUsd } from '@/lib/formatters'
@@ -35,7 +39,8 @@ interface ProjectOption {
 }
 
 /**
- * C-09 crypto leg: fresh rate → wallet transfer to treasury → payment + receipt.
+ * C-09 crypto leg: fresh rate → wallet transfer to treasury → on-chain verify → capital credit.
+ * Seller payouts stay on MoMo / wire after capital is available.
  */
 export function AdminWalletConvertPage() {
   const { user } = useAuth()
@@ -45,7 +50,7 @@ export function AdminWalletConvertPage() {
   const treasuryAddress = getTreasuryAddress()
 
   const [projectId, setProjectId] = useState('')
-  const [disbursementReason, setDisbursementReason] = useState('')
+  const [depositNote, setDepositNote] = useState('')
   const [asset, setAsset] = useState<CryptoAsset>('ETH')
   const [ugxAmount, setUgxAmount] = useState('')
   const [locked, setLocked] = useState<{
@@ -59,6 +64,7 @@ export function AdminWalletConvertPage() {
   const [secondsLeft, setSecondsLeft] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [recoverHash, setRecoverHash] = useState('')
 
   const projectsQuery = useQuery({
     queryKey: ['projects', 'crypto-convert'],
@@ -125,16 +131,16 @@ export function AdminWalletConvertPage() {
   const lockRate = async () => {
     setError(null)
     if (!projectId) {
-      setError('Select the project this purchase is for.')
+      setError('Select the project this capital deposit is earmarked for.')
       return
     }
-    if (disbursementReason.trim().length < 3) {
-      setError('Enter a disbursement reason (at least 3 characters).')
+    if (depositNote.trim().length < 3) {
+      setError('Enter a deposit note (at least 3 characters).')
       return
     }
     const ugx = Number(ugxAmount)
     if (!Number.isFinite(ugx) || ugx <= 0) {
-      setError('Enter a positive UGX amount to pay.')
+      setError('Enter a positive UGX amount to deposit.')
       return
     }
     setBusy(true)
@@ -143,7 +149,7 @@ export function AdminWalletConvertPage() {
       const cryptoUsd = rates.cryptoUsd[asset]
       if (cryptoUsd <= 0 || rates.usdToUgx <= 0) {
         throw new Error(
-          'Live rate unavailable — cannot initiate crypto payment.',
+          'Live rate unavailable — cannot initiate crypto deposit.',
         )
       }
       const usdNeeded = ugx / rates.usdToUgx
@@ -177,9 +183,7 @@ export function AdminWalletConvertPage() {
       return
     }
     if (!treasuryAddress) {
-      setError(
-        'Set VITE_CRYPTO_TREASURY_ADDRESS in .env.local to the company receive wallet, then restart the app.',
-      )
+      setError('Crypto capital deposits are not available on this environment.')
       return
     }
     if (!user?.id) {
@@ -198,11 +202,9 @@ export function AdminWalletConvertPage() {
         provider,
         userId: user.id,
         projectId,
-        disbursementReason,
+        depositNote,
         asset,
         cryptoAmount: locked.cryptoNeeded,
-        amountUsd: locked.usdNeeded,
-        amountUgx: Number(ugxAmount),
         cryptoUsdRate: locked.cryptoUsd,
         usdToUgxRate: locked.usdToUgx,
         treasuryAddress,
@@ -210,14 +212,15 @@ export function AdminWalletConvertPage() {
       })
 
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['payments'] }),
+        queryClient.invalidateQueries({ queryKey: ['company-capital'] }),
+        queryClient.invalidateQueries({ queryKey: ['transactions-crypto'] }),
         wallet.refreshBalances(),
       ])
 
       notifySuccess(
-        `Payment confirmed. Receipt ${result.receiptNumber}. Tx ${shortenAddress(result.txHash)}.`,
+        `Treasury deposit verified. ${formatUsd(result.amountUsd)} capital credited. Tx ${shortenAddress(result.txHash)}. Pay the seller via MoMo or wire.`,
       )
-      navigate(`/admin/payments?project=${projectId}&folder=history`)
+      navigate('/admin/wallet')
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not complete conversion.',
@@ -227,21 +230,70 @@ export function AdminWalletConvertPage() {
     }
   }
 
+  const runRecover = async () => {
+    setError(null)
+    const hash = recoverHash.trim()
+    if (!/^0x[a-fA-F0-9]{64}$/.test(hash)) {
+      setError('Enter a full 0x transaction hash to recover.')
+      return
+    }
+    if (!projectId) {
+      setError('Select the project for this recovery deposit.')
+      return
+    }
+    const ugx = Number(ugxAmount)
+    if (!Number.isFinite(ugx) || ugx <= 0 || !locked) {
+      setError('Fetch a fresh rate first so recovery knows the expected crypto amount.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const result = await recoverCryptoDeposit({
+        txHash: hash,
+        asset,
+        expectedCryptoAmount: locked.cryptoNeeded,
+        projectId,
+        note: depositNote,
+        walletAddress: wallet.address,
+        cryptoUsdRate: locked.cryptoUsd,
+        usdToUgxRate: locked.usdToUgx,
+        chainId: ETHEREUM_MAINNET_CHAIN_ID,
+      })
+
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['company-capital'] }),
+        queryClient.invalidateQueries({ queryKey: ['transactions-crypto'] }),
+      ])
+
+      notifySuccess(
+        `Recovered deposit ${shortenAddress(result.txHash)} — ${formatUsd(result.amountUsd)} capital.`,
+      )
+      navigate('/admin/wallet')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Recovery failed.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="ui-page">
       <PageHeader
         backTo="/admin/wallet"
-        backLabel="Crypto pay"
+        backLabel="Crypto"
         eyebrow="Conversion kit · C-09"
-        title="Convert and Pay"
-        description="Fresh CoinGecko + FX rate → 60s lock → approve in wallet → project payment + receipt with the locked rate."
+        title="Convert to capital"
+        description="Fresh rate → approve transfer to treasury → server verifies on-chain → company capital increases. Pay sellers separately with MoMo or wire."
       />
 
       {!treasuryAddress ? (
-        <p className="ui-alert-danger" role="alert">
-          Missing <code className="text-xs">VITE_CRYPTO_TREASURY_ADDRESS</code>{' '}
-          — company wallet that receives the on-chain transfer. Add it to
-          `.env.local` and restart.
+        <p className="ui-alert-warning" role="status">
+          Crypto capital deposits are not available on this environment. Use{' '}
+          <Link className="underline" to="/admin/payments">
+            Seller payouts
+          </Link>{' '}
+          instead.
         </p>
       ) : (
         <p className="text-[13px] text-muted">
@@ -271,8 +323,8 @@ export function AdminWalletConvertPage() {
 
       <Card>
         <CardHeader
-          title="Payment amount"
-          description="Project, reason, asset, and UGX to settle. Display rates are never used for the lock — only a fresh API fetch."
+          title="Deposit amount"
+          description="Project earmark, note, asset, and UGX target. Capital USD is recomputed from server rates after on-chain verify."
         />
         <div className="space-y-4">
           <label className="block space-y-1.5">
@@ -301,16 +353,16 @@ export function AdminWalletConvertPage() {
           </label>
 
           <label className="block space-y-1.5">
-            <span className="ui-label">Disbursement reason</span>
+            <span className="ui-label">Deposit note</span>
             <textarea
               className="ui-input min-h-[4.5rem] resize-y"
-              value={disbursementReason}
+              value={depositNote}
               disabled={busy || Boolean(locked)}
               minLength={3}
               maxLength={500}
               required
-              onChange={(event) => setDisbursementReason(event.target.value)}
-              placeholder="Why this crypto purchase is charged to the project"
+              onChange={(event) => setDepositNote(event.target.value)}
+              placeholder="Why this crypto is deposited to company capital for this project"
             />
           </label>
 
@@ -325,8 +377,7 @@ export function AdminWalletConvertPage() {
               >
                 {ASSETS.map((value) => (
                   <option key={value} value={value}>
-                    {value}
-                    {value === 'BTC' ? ' (WBTC)' : ''}
+                    {CRYPTO_ASSET_LABELS[value]}
                   </option>
                 ))}
               </select>
@@ -342,7 +393,7 @@ export function AdminWalletConvertPage() {
             </label>
 
             <label className="block space-y-1.5">
-              <span className="ui-label">Amount to pay (UGX)</span>
+              <span className="ui-label">Target amount (UGX)</span>
               <input
                 className="ui-input"
                 type="number"
@@ -422,12 +473,9 @@ export function AdminWalletConvertPage() {
                   <span className="font-semibold">
                     ~{preview.cryptoNeeded.toFixed(8)} {asset}
                   </span>{' '}
-                  ({formatUsd(preview.usdNeeded)}) to treasury to cover{' '}
-                  <span className="font-semibold">
-                    {formatUgx(Number(ugxAmount))}
-                  </span>
-                  . This rate is stored on the payment and printed on the
-                  receipt.
+                  (about {formatUsd(preview.usdNeeded)} /{' '}
+                  {formatUgx(Number(ugxAmount))}) to treasury. Server re-prices
+                  capital from live rates after confirmations.
                 </p>
               ) : null}
 
@@ -437,7 +485,7 @@ export function AdminWalletConvertPage() {
                   disabled={secondsLeft === 0 || busy || !treasuryAddress}
                   onClick={() => void confirmConversion()}
                 >
-                  {busy ? 'Waiting for wallet…' : 'Confirm in wallet'}
+                  {busy ? 'Waiting for wallet + verify…' : 'Confirm in wallet'}
                 </Button>
                 <Button
                   type="button"
@@ -453,9 +501,37 @@ export function AdminWalletConvertPage() {
         </div>
       </Card>
 
+      <Card>
+        <CardHeader
+          title="Recover deposit"
+          description="If the wallet transfer succeeded but the ledger/verify step failed, paste the tx hash (with a rate lock open) to re-verify."
+        />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input
+            className="ui-input font-mono text-sm"
+            placeholder="0x…"
+            value={recoverHash}
+            disabled={busy}
+            onChange={(event) => setRecoverHash(event.target.value)}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy || !locked}
+            onClick={() => void runRecover()}
+          >
+            Recover
+          </Button>
+        </div>
+      </Card>
+
       <p className="text-[13px] text-muted">
         <Link className="underline hover:text-ink" to="/admin/wallet">
           Back to portfolio
+        </Link>
+        {' · '}
+        <Link className="underline hover:text-ink" to="/admin/payments">
+          Seller payouts (MoMo / wire)
         </Link>
       </p>
     </div>

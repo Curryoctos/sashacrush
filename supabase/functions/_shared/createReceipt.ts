@@ -93,7 +93,7 @@ export async function createReceipt(
         .single(),
       params.supabase
         .from('payments')
-        .select('manual_reference, disbursement_reason')
+        .select('manual_reference, disbursement_reason, method')
         .eq('id', params.paymentId)
         .maybeSingle(),
     ])
@@ -125,7 +125,11 @@ export async function createReceipt(
     'Purchase'
   const subjectRefId = params.landId ?? params.projectId ?? params.paymentId
   const seller = sellerResult.data
-  const manualReference = paymentResult.data?.manual_reference ?? null
+  // Never put crypto tx hashes / wallet refs on seller-facing PDFs.
+  const paymentMethod = paymentResult.data?.method ?? null
+  const rawManualReference = paymentResult.data?.manual_reference ?? null
+  const manualReference =
+    paymentMethod === 'crypto' ? null : rawManualReference
   const disbursementReason = paymentResult.data?.disbursement_reason ?? null
 
   // ── 3. Generate receipt number (advisory lock inside) ─────
@@ -219,16 +223,33 @@ export async function createReceipt(
     )
   }
 
-  // ── 7. Update payment record ──────────────────────────────
-  const { error: paymentUpdateError } = await params.supabase
-    .from('payments')
-    .update({
-      status: 'confirmed',
-    })
-    .eq('id', params.paymentId)
+  // ── 7. Update payment record (pending → confirmed only) ───
+  const { data: confirmedPayment, error: paymentUpdateError } =
+    await params.supabase
+      .from('payments')
+      .update({
+        status: 'confirmed',
+      })
+      .eq('id', params.paymentId)
+      .in('status', ['pending', 'pending_manual'])
+      .select('id')
+      .maybeSingle()
 
   if (paymentUpdateError) {
     throw new Error(`Payment update failed: ${paymentUpdateError.message}`)
+  }
+
+  if (!confirmedPayment) {
+    const { data: existing } = await params.supabase
+      .from('payments')
+      .select('status')
+      .eq('id', params.paymentId)
+      .maybeSingle()
+    if (existing?.status !== 'confirmed') {
+      throw new Error(
+        `Payment ${params.paymentId} could not be marked confirmed (status=${existing?.status ?? 'missing'}).`,
+      )
+    }
   }
 
   // ── 8. Notify seller (non-blocking) ──────────────────────

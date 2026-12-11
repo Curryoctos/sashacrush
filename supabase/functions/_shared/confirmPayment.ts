@@ -54,11 +54,12 @@ export async function confirmPaymentAndIssueReceipt(
     )
   }
 
-  // Crypto staff confirms must be backed by an on-chain ledger row for this payment.
+  // Crypto Convert deposits company capital — it must not mint seller receipts.
+  // Legacy crypto seller payouts require an on-chain-verified ledger row.
   if (audit?.source === 'staff' && payment.method === 'crypto') {
     const { data: cryptoRow, error: cryptoError } = await supabase
       .from('transactions_crypto')
-      .select('id, tx_hash, status')
+      .select('id, tx_hash, status, purpose, verified_at')
       .eq('payment_id', paymentId)
       .maybeSingle()
 
@@ -71,7 +72,21 @@ export async function confirmPaymentAndIssueReceipt(
 
     if (!cryptoRow?.tx_hash) {
       throw new ConfirmPaymentError(
-        'Crypto payouts require a matching transactions_crypto row before confirm.',
+        'Crypto Convert credits company capital via verify-crypto-deposit. Pay sellers with MoMo or wire — do not confirm crypto as a seller payout without an on-chain-verified ledger row.',
+        400,
+      )
+    }
+
+    if (cryptoRow.purpose === 'treasury_deposit') {
+      throw new ConfirmPaymentError(
+        'This crypto transfer is a treasury capital deposit, not a seller payout. Pay the seller separately via MoMo or wire.',
+        400,
+      )
+    }
+
+    if (cryptoRow.status !== 'confirmed' || !cryptoRow.verified_at) {
+      throw new ConfirmPaymentError(
+        'Crypto seller payouts require on-chain verification (verified_at) before confirm.',
         400,
       )
     }

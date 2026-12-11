@@ -1,5 +1,9 @@
 /// <reference path="../_shared/deno.d.ts" />
-import { requireAuthenticatedUser } from '../_shared/auth.ts'
+import {
+  assertStaffMoneyMfa,
+  authErrorResponse,
+  requireAuthenticatedUser,
+} from '../_shared/auth.ts'
 import { getEnv } from '../_shared/env.ts'
 import { handleCorsPreflight, errorResponse, jsonResponse } from '../_shared/http.ts'
 import { assertRateLimit, RateLimitError } from '../_shared/rateLimit.ts'
@@ -29,6 +33,8 @@ Deno.serve(async (req) => {
     if (user.role !== 'agent') {
       return errorResponse('Only agents can invest toward a deal via Stripe', 403)
     }
+
+    await assertStaffMoneyMfa(user)
 
     if (!getStripeSecretKey()) {
       return errorResponse('STRIPE_SECRET_KEY is not configured', 503)
@@ -182,7 +188,7 @@ Deno.serve(async (req) => {
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unexpected error'
-    const status = message === 'Unauthorized' ? 401 : message === 'Forbidden' ? 403 : 500
-    return errorResponse(message, status)
+    const mapped = authErrorResponse(message)
+    return errorResponse(mapped.message, mapped.status)
   }
 })

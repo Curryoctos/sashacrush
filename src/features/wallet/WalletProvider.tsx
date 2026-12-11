@@ -208,7 +208,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const projectId = getWalletConnectProjectId()
       if (!projectId) {
         throw new Error(
-          'WalletConnect is not configured. Set VITE_WALLETCONNECT_PROJECT_ID in .env.local.',
+          'WalletConnect is not available on this environment.',
         )
       }
 

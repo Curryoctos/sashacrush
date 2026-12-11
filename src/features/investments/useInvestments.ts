@@ -309,11 +309,19 @@ export function useCompanyCapital() {
   const capitalQuery = useQuery({
     queryKey: ['company-capital'],
     queryFn: async () => {
-      const [{ data: investments, error: investmentsError }, { data: payments, error: paymentsError }] =
-        await Promise.all([
-          supabase.from('investments').select('amount_usd, status'),
-          supabase.from('payments').select('amount_usd, status'),
-        ])
+      const [
+        { data: investments, error: investmentsError },
+        { data: payments, error: paymentsError },
+        { data: cryptoDeposits, error: cryptoError },
+      ] = await Promise.all([
+        supabase.from('investments').select('amount_usd, status'),
+        supabase.from('payments').select('amount_usd, status'),
+        supabase
+          .from('transactions_crypto')
+          .select('amount_usd, status')
+          .eq('purpose', 'treasury_deposit')
+          .not('amount_usd', 'is', null),
+      ])
 
       if (investmentsError) {
         throw investmentsError
@@ -321,8 +329,18 @@ export function useCompanyCapital() {
       if (paymentsError) {
         throw paymentsError
       }
+      if (cryptoError) {
+        throw cryptoError
+      }
 
-      return computeCompanyCapital(investments ?? [], payments ?? [])
+      return computeCompanyCapital(
+        investments ?? [],
+        payments ?? [],
+        (cryptoDeposits ?? []).map((row) => ({
+          amount_usd: Number(row.amount_usd ?? 0),
+          status: row.status,
+        })),
+      )
     },
   })
 

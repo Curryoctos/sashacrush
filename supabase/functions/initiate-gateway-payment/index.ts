@@ -1,5 +1,5 @@
 /// <reference path="../_shared/deno.d.ts" />
-import { requireAuthenticatedAdmin } from '../_shared/auth.ts'
+import { authErrorResponse, requireAuthenticatedAdmin } from '../_shared/auth.ts'
 import {
   buildFlutterwavePayoutReference,
   createFlutterwaveMobileMoneyTransfer,
@@ -25,7 +25,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const admin = await requireAuthenticatedAdmin(req)
+    const admin = await requireAuthenticatedAdmin(req, { requireMoneyMfa: true })
     const payload = (await req.json()) as InitiatePayload
     const paymentId = payload.paymentId?.trim()
 
@@ -275,8 +275,8 @@ Deno.serve(async (req) => {
       return errorResponse(error.message, 429)
     }
     const message = error instanceof Error ? error.message : 'Unexpected error'
-    const status = message === 'Unauthorized' ? 401 : message === 'Forbidden' ? 403 : 500
-    return errorResponse(message, status)
+    const mapped = authErrorResponse(message)
+    return errorResponse(mapped.message, mapped.status)
   }
 })
 

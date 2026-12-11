@@ -157,7 +157,7 @@ export function PaymentCheckoutForm({
 
     if (isCrypto) {
       setFormError(
-        'Use Owner Wallet → Convert and Pay to fund a project from crypto.',
+        'Deposit crypto to company capital via Crypto → Convert to capital, then create a MoMo/wire seller payout here.',
       )
       return
     }
@@ -369,12 +369,12 @@ export function PaymentCheckoutForm({
 
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
               <Bitcoin className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span>Paying from crypto?</span>
+              <span>Need capital from crypto first?</span>
               <Link
                 to="/admin/wallet/convert"
                 className="font-semibold text-ink underline-offset-2 hover:underline"
               >
-                Open Convert and Pay
+                Convert to capital
               </Link>
             </p>
 

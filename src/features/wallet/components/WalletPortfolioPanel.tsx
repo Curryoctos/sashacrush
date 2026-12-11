@@ -61,7 +61,7 @@ export function WalletPortfolioPanel({
       {rates?.stale && rates.error ? (
         <p className="ui-alert-danger" role="alert">
           Live rate unavailable ({rates.error}). Totals may be outdated — refresh or try again
-          before Convert and Pay.
+          before Convert to capital.
         </p>
       ) : null}
 

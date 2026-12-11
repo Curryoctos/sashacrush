@@ -11,6 +11,8 @@ import {
 } from '@/features/projects/initiateProjectContribution'
 import { useAuth } from '@/hooks/useAuth'
 import { fetchUsdToUgxRate } from '@/features/payments/usdUgxRate'
+import { getTreasuryAddress } from '@/features/wallet/sendTransfer'
+import { shortenAddress } from '@/features/wallet/constants'
 import { formatUgx, formatUsd } from '@/lib/formatters'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/Button'
@@ -45,7 +47,9 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
   const [method, setMethod] = useState<PayMethod | null>(null)
   const [phone, setPhone] = useState('')
   const [network, setNetwork] = useState<'mtn' | 'airtel'>('mtn')
+  const [cryptoTxHash, setCryptoTxHash] = useState('')
   const [rate, setRate] = useState(3700)
+  const treasuryAddress = getTreasuryAddress()
   const [busy, setBusy] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [reference, setReference] = useState<string | null>(null)
@@ -61,6 +65,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
     setAmount(Math.max(50, Number(project.min_contribution_usd ?? 10)))
     setAmountError(null)
     setMethod(null)
+    setCryptoTxHash('')
     setReference(null)
     setStatusMessage(null)
     setSubmitError(null)
@@ -101,6 +106,21 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
       setSubmitError('Enter a mobile money phone number.')
       return
     }
+    if (method === 'crypto') {
+      const hash = cryptoTxHash.trim().toLowerCase()
+      if (!/^0x[a-f0-9]{64}$/.test(hash)) {
+        setSubmitError(
+          'Paste the Ethereum transaction hash after sending USDT/ETH/WBTC to the treasury.',
+        )
+        return
+      }
+      if (!treasuryAddress) {
+        setSubmitError(
+          'Crypto contributions are unavailable until the company treasury wallet is configured.',
+        )
+        return
+      }
+    }
 
     const contributorName = anonymousDisplayName(
       anonymous,
@@ -125,6 +145,8 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
         isAnonymous: anonymous,
         payerPhone: method === 'mobile_money' ? phone.trim() : undefined,
         mobileMoneyNetwork: method === 'mobile_money' ? network : undefined,
+        cryptoTxHash:
+          method === 'crypto' ? cryptoTxHash.trim().toLowerCase() : undefined,
       })
 
       if (result.checkoutUrl) {
@@ -329,9 +351,19 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
               {(
                 [
                   ['card', 'Card or Apple Pay', 'via Stripe Checkout'],
-                  ['mobile_money', 'Mobile Money', 'MTN or Airtel Uganda — pending admin confirm'],
-                  ['wire', 'Wire Transfer', 'Recorded with a unique reference'],
-                  ['crypto', 'Crypto', 'Recorded for admin reconciliation'],
+                  [
+                    'mobile_money',
+                    'Mobile Money',
+                    'Record phone + network — funding rises after admin verifies receipt',
+                  ],
+                  ['wire', 'Wire Transfer', 'Recorded with a unique reference — admin confirms offline'],
+                  [
+                    'crypto',
+                    'Crypto',
+                    treasuryAddress
+                      ? 'Send to treasury, then paste tx hash'
+                      : 'Unavailable — treasury not configured',
+                  ],
                 ] as const
               ).map(([id, title, subtitle]) => (
                 <button
@@ -361,6 +393,11 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
               ) : null}
               {method === 'mobile_money' ? (
                 <div className="space-y-2">
+                  <p className="rounded-lg bg-surface px-3 py-2 text-[12px] text-muted">
+                    This records your intent and phone for reconciliation. It does
+                    not charge MoMo automatically — an admin confirms after funds
+                    are verified.
+                  </p>
                   <input
                     className="ui-input w-full"
                     placeholder="Phone number"
@@ -378,10 +415,35 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                 </div>
               ) : null}
               {method === 'crypto' ? (
-                <p className="rounded-lg bg-surface px-3 py-2 text-[12px] text-muted">
-                  Submit to receive a reference for reconciliation. Approx.{' '}
-                  {formatUgx(ugxAmount)} at current rate.
-                </p>
+                <div className="space-y-2 rounded-lg bg-surface px-3 py-2 text-[12px] text-muted">
+                  {treasuryAddress ? (
+                    <>
+                      <p>
+                        Send ~{formatUsd(amount)} ({formatUgx(ugxAmount)}) in
+                        USDT, ETH, or WBTC on <strong>Ethereum mainnet</strong>{' '}
+                        to{' '}
+                        <span className="font-mono text-ink">
+                          {shortenAddress(treasuryAddress)}
+                        </span>
+                        .
+                      </p>
+                      <input
+                        className="ui-input w-full font-mono text-[13px]"
+                        placeholder="0x transaction hash"
+                        value={cryptoTxHash}
+                        onChange={(e) => setCryptoTxHash(e.target.value)}
+                      />
+                      <p>
+                        Funding rises only after admin on-chain verification.
+                      </p>
+                    </>
+                  ) : (
+                    <p>
+                      Crypto is unavailable until the company treasury wallet is
+                      configured for this site.
+                    </p>
+                  )}
+                </div>
               ) : null}
 
               {submitError ? (
@@ -399,7 +461,10 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                   disabled={
                     !method ||
                     busy ||
-                    (method === 'mobile_money' && !phone.trim())
+                    (method === 'mobile_money' && !phone.trim()) ||
+                    (method === 'crypto' &&
+                      (!treasuryAddress ||
+                        !/^0x[a-fA-F0-9]{64}$/.test(cryptoTxHash.trim())))
                   }
                   onClick={() => void confirmPayment()}
                 >

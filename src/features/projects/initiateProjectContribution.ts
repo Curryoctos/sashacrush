@@ -17,6 +17,8 @@ export interface InitiateProjectContributionInput {
   isAnonymous?: boolean
   payerPhone?: string
   mobileMoneyNetwork?: 'mtn' | 'airtel'
+  /** Required when method is crypto. */
+  cryptoTxHash?: string
 }
 
 export interface InitiateProjectContributionResult {
@@ -43,6 +45,7 @@ export async function initiateProjectContribution(
         isAnonymous: input.isAnonymous ?? false,
         payerPhone: input.payerPhone ?? null,
         mobileMoneyNetwork: input.mobileMoneyNetwork ?? null,
+        cryptoTxHash: input.cryptoTxHash ?? null,
       },
     },
   )

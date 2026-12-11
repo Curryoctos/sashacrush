@@ -17,10 +17,18 @@ export interface CompanyCapital {
 export function computeCompanyCapital(
   investments: CapitalAmountRow[],
   disbursements: CapitalAmountRow[],
+  /** Confirmed crypto treasury deposits (transactions_crypto purpose=treasury_deposit). */
+  cryptoDeposits: CapitalAmountRow[] = [],
 ): CompanyCapital {
-  const raisedUsd = investments
+  const investmentRaised = investments
     .filter((row) => row.status === 'confirmed')
     .reduce((sum, row) => sum + Number(row.amount_usd), 0)
+
+  const cryptoRaised = cryptoDeposits
+    .filter((row) => row.status === 'confirmed')
+    .reduce((sum, row) => sum + Number(row.amount_usd), 0)
+
+  const raisedUsd = investmentRaised + cryptoRaised
 
   const pendingCapitalUsd = investments
     .filter((row) => row.status === 'pending')

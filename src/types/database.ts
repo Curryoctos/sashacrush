@@ -513,6 +513,15 @@ export interface Database {
           tx_hash: string
           chain_id: number
           status: 'submitted' | 'confirmed' | 'failed'
+          purpose: 'treasury_deposit' | 'seller_payout'
+          project_id: string | null
+          amount_usd: number | null
+          amount_ugx: number | null
+          to_address: string | null
+          note: string | null
+          verified_at: string | null
+          confirmations: number | null
+          verified_crypto_amount: number | null
           created_by: string
           created_at: string
         }
@@ -527,6 +536,15 @@ export interface Database {
           tx_hash: string
           chain_id?: number
           status?: 'submitted' | 'confirmed' | 'failed'
+          purpose?: 'treasury_deposit' | 'seller_payout'
+          project_id?: string | null
+          amount_usd?: number | null
+          amount_ugx?: number | null
+          to_address?: string | null
+          note?: string | null
+          verified_at?: string | null
+          confirmations?: number | null
+          verified_crypto_amount?: number | null
           created_by: string
           created_at?: string
         }
@@ -541,6 +559,15 @@ export interface Database {
           tx_hash?: string
           chain_id?: number
           status?: 'submitted' | 'confirmed' | 'failed'
+          purpose?: 'treasury_deposit' | 'seller_payout'
+          project_id?: string | null
+          amount_usd?: number | null
+          amount_ugx?: number | null
+          to_address?: string | null
+          note?: string | null
+          verified_at?: string | null
+          confirmations?: number | null
+          verified_crypto_amount?: number | null
           created_by?: string
           created_at?: string
         }
@@ -643,6 +670,7 @@ export interface Database {
           status: 'pending' | 'confirmed' | 'rejected' | 'cancelled'
           payer_phone: string | null
           mobile_money_network: 'mtn' | 'airtel' | null
+          crypto_tx_hash: string | null
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
           notes: string | null
@@ -666,6 +694,7 @@ export interface Database {
           status?: 'pending' | 'confirmed' | 'rejected' | 'cancelled'
           payer_phone?: string | null
           mobile_money_network?: 'mtn' | 'airtel' | null
+          crypto_tx_hash?: string | null
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
           notes?: string | null
@@ -689,6 +718,7 @@ export interface Database {
           status?: 'pending' | 'confirmed' | 'rejected' | 'cancelled'
           payer_phone?: string | null
           mobile_money_network?: 'mtn' | 'airtel' | null
+          crypto_tx_hash?: string | null
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
           notes?: string | null

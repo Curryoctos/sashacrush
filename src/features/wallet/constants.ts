@@ -17,8 +17,17 @@ export const ERC20_ABI = [
 
 export type WalletConnector = 'metamask' | 'walletconnect'
 
-/** Display assets for C-17 portfolio (BTC via WBTC on Ethereum). */
+/**
+ * Display assets for C-17 portfolio.
+ * BTC in the UI is WBTC (ERC-20) on Ethereum — not native Bitcoin mainnet.
+ */
 export type CryptoAsset = 'BTC' | 'ETH' | 'USDT'
+
+export const CRYPTO_ASSET_LABELS: Record<CryptoAsset, string> = {
+  BTC: 'WBTC (BTC on Ethereum)',
+  ETH: 'ETH',
+  USDT: 'USDT',
+}
 
 export interface WalletHolding {
   asset: CryptoAsset

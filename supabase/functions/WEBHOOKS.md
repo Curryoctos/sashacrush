@@ -4,25 +4,15 @@ This guide explains how to connect database events to Edge Functions that send e
 
 ## Prerequisites
 
-1. Deploy Edge Functions:
+1. Deploy Edge Functions (prefer the script — it stays complete):
    ```bash
-   supabase functions deploy notify-receipt-created
-   supabase functions deploy notify-document-sent
-   supabase functions deploy notify-document-signed
-   supabase functions deploy notify-seller-assigned
-   supabase functions deploy notify-seller-message
-   supabase functions deploy notify-admin-message
-   supabase functions deploy notify-payment-confirmed
-   supabase functions deploy request-seller-magic-link
-   supabase functions deploy admin-manage-users
-   supabase functions deploy confirm-payment
-   supabase functions deploy initiate-gateway-payment
-   supabase functions deploy initiate-investment-checkout
-   supabase functions deploy stripe-webhook
-   supabase functions deploy flutterwave-webhook
+   ./scripts/deploy-functions.sh
    ```
 
-   Or use `./scripts/deploy-functions.sh`.
+   Includes money paths (`confirm-payment`, `initiate-gateway-payment`,
+   `verify-crypto-deposit`, `confirm-crypto-contribution`, Stripe/Flutterwave
+   webhooks), auth (`sign-in-with-pin`, `request-seller-magic-link`,
+   `admin-manage-users`, `register-community-member`), and notify helpers.
 
 2. Set Edge Function secrets (Dashboard → Project Settings → Edge Functions → Secrets, or CLI):
    ```bash
@@ -33,6 +23,9 @@ This guide explains how to connect database events to Edge Functions that send e
    supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...
    supabase secrets set FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...
    supabase secrets set FLUTTERWAVE_WEBHOOK_HASH=your_secret_hash
+   supabase secrets set CRYPTO_TREASURY_ADDRESS=0xYourChecksummedTreasury
+   # optional: supabase secrets set ETH_RPC_URL=https://...
+   # optional: supabase secrets set STAFF_MFA_REQUIRED=true
    ```
 
    **Local development:** copy `supabase/functions/.env.example` → `supabase/functions/.env`, fill `STRIPE_SECRET_KEY` / `FLUTTERWAVE_SECRET_KEY`, then restart:
@@ -240,16 +233,41 @@ https://<project-ref>.supabase.co/functions/v1/notify-admin-message
 
 ### Confirm payment (admin)
 
-**Not a DB webhook.** Admin confirms an **offline** payout (manual / crypto) and issues the receipt PDF server-side.
+**Not a DB webhook.** Admin confirms an **offline** payout (manual) and issues the receipt PDF server-side.
 
 - Requires **admin** JWT (agents cannot invoke this function).
 - Flutterwave and Stripe payments **cannot** be staff-confirmed — they confirm only via provider webhook after verified success.
-- Crypto confirms require a matching `transactions_crypto` row (tx hash) for the payment.
+- Crypto Convert deposits capital via `verify-crypto-deposit` (not seller receipts). Legacy crypto seller payouts need an on-chain-verified `transactions_crypto` row with `purpose=seller_payout`.
 
 ```
 POST /functions/v1/confirm-payment
 { "paymentId": "uuid" }
 ```
+
+### Verify crypto treasury deposit (admin)
+
+```
+POST /functions/v1/verify-crypto-deposit
+{
+  "txHash": "0x…",
+  "asset": "ETH" | "USDT" | "BTC" | "WBTC",
+  "expectedCryptoAmount": 0.01,
+  "projectId": "uuid",
+  "note": "optional",
+  "walletAddress": "0x…"
+}
+```
+
+Requires **admin** JWT + secrets `CRYPTO_TREASURY_ADDRESS` (and optional `ETH_RPC_URL`). Verifies recipient/asset/amount/confirmations, then credits company capital. Idempotent on `tx_hash` (recovery path).
+
+### Confirm crypto public contribution (admin)
+
+```
+POST /functions/v1/confirm-crypto-contribution
+{ "contributionId": "uuid", "asset": "USDT" }
+```
+
+On-chain verifies the contribution’s `crypto_tx_hash` against the treasury before raising `funding_raised_usd`.
 
 ### Initiate gateway payout (admin)
 

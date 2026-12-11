@@ -1,4 +1,4 @@
-import { Contract, parseUnits, type BrowserProvider } from 'ethers'
+import { Contract, getAddress, parseUnits, type BrowserProvider } from 'ethers'
 import {
   ETHEREUM_MAINNET_CHAIN_ID,
   USDT_MAINNET_ADDRESS,
@@ -12,16 +12,17 @@ const ERC20_TRANSFER_ABI = [
   'function transfer(address to, uint256 amount)',
 ] as const
 
+/** Checksummed company treasury, or null if unset/invalid. */
 export function getTreasuryAddress(): string | null {
   const value = import.meta.env.VITE_CRYPTO_TREASURY_ADDRESS
   if (typeof value !== 'string' || !value.trim()) {
     return null
   }
-  const address = value.trim()
-  if (!/^0x[a-fA-F0-9]{40}$/.test(address)) {
+  try {
+    return getAddress(value.trim())
+  } catch {
     return null
   }
-  return address
 }
 
 export function cryptoTypeForDb(asset: CryptoAsset): 'ETH' | 'USDT' | 'BTC' | 'WBTC' {
@@ -50,13 +51,25 @@ export async function sendTreasuryTransfer(input: {
     throw new Error('Transfer amount must be positive.')
   }
 
+  let treasury: string
+  try {
+    treasury = getAddress(input.treasuryAddress)
+  } catch {
+    throw new Error('Treasury address is invalid.')
+  }
+
+  const configured = getTreasuryAddress()
+  if (configured && configured !== treasury) {
+    throw new Error('Treasury address does not match the configured company wallet.')
+  }
+
   const signer = await input.provider.getSigner()
   const fromAddress = await signer.getAddress()
 
   if (input.asset === 'ETH') {
     const value = parseUnits(trimAmount(input.amount, 18), 18)
     const tx = await signer.sendTransaction({
-      to: input.treasuryAddress,
+      to: treasury,
       value,
     })
     await tx.wait()
@@ -68,7 +81,7 @@ export async function sendTreasuryTransfer(input: {
   const decimals = input.asset === 'USDT' ? 6 : 8
   const token = new Contract(contractAddress, ERC20_TRANSFER_ABI, signer)
   const amount = parseUnits(trimAmount(input.amount, decimals), decimals)
-  const tx = await token.transfer(input.treasuryAddress, amount)
+  const tx = await token.transfer(treasury, amount)
   const receipt = await tx.wait()
   const txHash = typeof tx.hash === 'string' ? tx.hash : String(receipt?.hash ?? '')
   if (!txHash) {

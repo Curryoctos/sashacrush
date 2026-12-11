@@ -36,14 +36,16 @@ describe('paymentMethods', () => {
   it('builds payout CTAs for active rails only', () => {
     expect(checkoutCtaLabel('mtn', 1500)).toContain('MTN MoMo')
     expect(checkoutCtaLabel('manual', null)).toContain('WU')
-    expect(checkoutProviderHint('crypto')).toContain('Crypto pay')
+    expect(checkoutProviderHint('crypto')).toMatch(/company capital/i)
+    expect(checkoutCtaLabel('crypto', null)).toMatch(/Convert to capital/i)
   })
 
-  it('blocks staff confirm on provider rails including legacy stripe', () => {
+  it('blocks staff confirm on provider rails including legacy stripe and crypto', () => {
     expect(requiresProviderConfirm('flutterwave')).toBe(true)
     expect(requiresProviderConfirm('stripe')).toBe(true)
     expect(requiresProviderConfirm('manual')).toBe(false)
     expect(isConfirmablePending('pending', 'stripe')).toBe(false)
+    expect(isConfirmablePending('pending', 'crypto')).toBe(false)
     expect(isConfirmablePending('pending_manual', 'manual')).toBe(true)
   })
 })

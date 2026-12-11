@@ -116,6 +116,34 @@ export function AdminProjectDetailPage() {
       setMsg('Stripe contributions confirm via webhook only — do not confirm manually.')
       return
     }
+
+    if (row.method === 'crypto') {
+      const ok = window.confirm(
+        `Verify on-chain and confirm crypto contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nThis calls the Ethereum RPC and only raises funding after treasury receipt is confirmed.`,
+      )
+      if (!ok) return
+
+      setBusy(true)
+      setMsg(null)
+      const { data, error: err } = await supabase.functions.invoke(
+        'confirm-crypto-contribution',
+        { body: { contributionId } },
+      )
+      setBusy(false)
+      if (err || !(data && typeof data === 'object' && 'success' in data && data.success)) {
+        const message =
+          data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
+            ? data.error
+            : err?.message ?? 'Could not verify crypto contribution.'
+        setMsg(message)
+        return
+      }
+      setMsg('Crypto contribution verified on-chain and confirmed.')
+      await contributionsQuery.refetch()
+      void queryClient.invalidateQueries({ queryKey: ['project', slug] })
+      return
+    }
+
     const ok = window.confirm(
       `Confirm ${row.method} contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nOnly confirm after funds are verified offline.`,
     )
@@ -133,6 +161,7 @@ export function AdminProjectDetailPage() {
       .eq('id', contributionId)
       .eq('status', 'pending')
       .neq('method', 'stripe')
+      .neq('method', 'crypto')
     setBusy(false)
     if (err) {
       setMsg(err.message)
@@ -565,9 +594,9 @@ export function AdminProjectDetailPage() {
           <section className="ui-panel space-y-3 p-5 sm:p-6">
             <h2 className="ui-section-title">Inbound contributions</h2>
             <p className="ui-section-desc">
-              Card (Stripe) confirms via webhook only. Wire / MoMo / crypto stay
-              pending until you verify funds offline, then confirm or reject —
-              confirm updates raised funding (not company capital).
+              Card (Stripe) confirms via webhook only. Wire / MoMo stay pending
+              until you verify offline. Crypto confirms via on-chain verify of the
+              pasted tx hash — then funding rises (not company capital).
             </p>
             {contributionsQuery.isLoading ? (
               <p className="text-[13px] text-muted">Loading…</p>
@@ -602,7 +631,9 @@ export function AdminProjectDetailPage() {
                             disabled={busy}
                             onClick={() => void confirmContribution(row.id)}
                           >
-                            Confirm offline
+                            {row.method === 'crypto'
+                              ? 'Verify on-chain'
+                              : 'Confirm offline'}
                           </Button>
                           <Button
                             size="sm"

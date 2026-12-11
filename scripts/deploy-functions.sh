@@ -15,6 +15,8 @@ FUNCTIONS=(
   sign-in-with-pin
   admin-manage-users
   confirm-payment
+  verify-crypto-deposit
+  confirm-crypto-contribution
   initiate-gateway-payment
   initiate-investment-checkout
   initiate-project-contribution

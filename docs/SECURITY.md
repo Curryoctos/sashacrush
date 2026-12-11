@@ -65,9 +65,11 @@ Community board tables are intentionally public-read for registered community UX
 
 ## Go-live gates
 
-1. Apply migrations through `20261001000000_security_hardening.sql`
-2. Redeploy payment edge functions after money hardening
+1. Apply all migrations through the latest (`20261211140000_go_live_trust_boundaries.sql` and prior money/crypto/portal hardening)
+2. Redeploy edge functions via `./scripts/deploy-functions.sh` (includes crypto verify + money MFA AAL2 gates)
 3. Confirm staff MFA: hosted Auth → MFA → Authenticator enabled; production build requires TOTP (`isStaffMfaRequired`); enroll all admin/agent/executive accounts; run `node scripts/test-staff-mfa.mjs`
 4. Enable GitHub Secret Scanning + Push Protection on the remote
 5. Confirm `npm audit --omit=dev` reports **0 critical**
 6. UAT: seller JWT cannot see payments / capital / cargo / media vault
+7. Set matching treasury address on Vercel (`VITE_CRYPTO_TREASURY_ADDRESS`) and Supabase (`CRYPTO_TREASURY_ADDRESS`); prefer a dedicated `ETH_RPC_URL`
+8. Schedule weekly `cleanup-chat-storage` (see `docs/DEPLOY.md` / `.github/workflows/cleanup-chat-storage.yml`)
