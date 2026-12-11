@@ -146,7 +146,7 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     IF NEW.status IS DISTINCT FROM 'submitted' THEN
       RAISE EXCEPTION
-        'Client crypto ledger rows must start as submitted; confirm via verify-crypto-deposit';
+        'Client crypto ledger rows must start as submitted; confirm via verify-crypto-deposit'
         USING ERRCODE = '23514';
     END IF;
     IF NEW.amount_usd IS NOT NULL OR NEW.verified_at IS NOT NULL THEN
