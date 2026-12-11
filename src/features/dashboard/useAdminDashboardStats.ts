@@ -1,9 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import {
-  countUnreadMessages,
-  readLastReadAt,
+  getUnreadCount,
+  isSharedThreadMessage,
 } from '@/features/chat/chat-utils'
-import { fetchAdminUserId } from '@/features/chat/fetchAdminUserId'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
 import type { ChatMessage } from '@/types'
@@ -53,12 +52,13 @@ export function useAdminDashboardStats() {
       }
 
       let unreadMessages = 0
-      const adminUserId = await fetchAdminUserId()
 
-      if (landIds.length > 0 && adminUserId) {
+      if (landIds.length > 0 && user?.id) {
         const { data: messages } = await supabase
           .from('chat_messages')
-          .select('id, channel, land_id, sender_id, body, created_at')
+          .select(
+            'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id',
+          )
           .eq('channel', 'seller_channel')
           .in('land_id', landIds)
           .order('created_at', { ascending: true })
@@ -66,12 +66,14 @@ export function useAdminDashboardStats() {
 
         for (const landId of landIds) {
           const landMessages = ((messages ?? []) as ChatMessage[]).filter(
-            (message) => message.land_id === landId,
+            (message) =>
+              message.land_id === landId && isSharedThreadMessage(message),
           )
-          unreadMessages += countUnreadMessages(
+          unreadMessages += getUnreadCount(
+            'seller_channel',
+            landId,
             landMessages,
-            adminUserId,
-            readLastReadAt('seller_channel', landId),
+            user.id,
           )
         }
       }

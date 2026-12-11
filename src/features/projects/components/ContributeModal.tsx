@@ -386,7 +386,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
               {method === 'card' ? (
                 <p className="rounded-lg bg-surface px-3 py-2 text-[12px] text-muted">
                   You will be redirected to Stripe Checkout. Funding updates after
-                  the payment webhook confirms.
+                  the card payment is confirmed.
                 </p>
               ) : null}
               {method === 'mobile_money' ? (

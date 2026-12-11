@@ -205,3 +205,38 @@ describe('contactLabel', () => {
     ).toBe('Ada Agent · agent')
   })
 })
+
+describe('getUnreadCount shared vs private', () => {
+  const messages: ChatMessage[] = [
+    {
+      id: '1',
+      channel: 'seller_channel',
+      land_id: 'land-1',
+      peer_id: null,
+      conversation_id: null,
+      sender_id: 'admin-1',
+      body: 'shared',
+      created_at: '2026-07-01T10:00:00.000Z',
+    },
+    {
+      id: '2',
+      channel: 'seller_channel',
+      land_id: 'land-1',
+      peer_id: null,
+      conversation_id: 'conv-1',
+      sender_id: 'admin-1',
+      body: 'dm',
+      created_at: '2026-07-01T11:00:00.000Z',
+    },
+  ]
+
+  it('counts only shared messages when conversationId is null', async () => {
+    const { getUnreadCount, writeLastReadAt } = await import(
+      '@/features/chat/chat-utils'
+    )
+    writeLastReadAt('seller_channel', 'land-1', '2026-07-01T09:00:00.000Z')
+    expect(getUnreadCount('seller_channel', 'land-1', messages, 'seller-1')).toBe(
+      1,
+    )
+  })
+})

@@ -8,7 +8,7 @@ const STEPS = [
   },
   {
     title: 'Contribute or settle a deal',
-    body: 'Card contributions checkout instantly via Stripe. Mobile money, wire, and crypto create a pending pledge that staff confirm when funds land. Land payouts settle with Stripe or Flutterwave — amounts are verified server-side.',
+    body: 'Card contributions checkout instantly. Mobile money and wire create a pending pledge that staff confirm when funds land. Crypto deposits go to company capital — sellers are paid separately via mobile money or wire.',
   },
   {
     title: 'Receipts, not promises',

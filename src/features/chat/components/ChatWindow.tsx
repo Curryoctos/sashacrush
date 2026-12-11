@@ -109,8 +109,9 @@ export function ChatWindow({
     void fetchAdminUserId().then(setAdminUserId)
   }, [])
 
+  // Deep links / deal open should land in the shared thread, not the picker.
   useEffect(() => {
-    setPickerMode('browse')
+    setPickerMode('thread')
     setActiveConversation(null)
     setSelectedContactIds([])
     setGroupTitle('')
@@ -138,12 +139,10 @@ export function ChatWindow({
 
   const markRead = useCallback(
     (iso: string) => {
-      writeLastReadAt(channel, landId, iso)
-      if (conversationId) {
-        writeLastReadAt(channel, landId, iso, conversationId)
-      }
+      // Only the active scope — reading a DM must not clear shared unread.
+      writeLastReadAt(channel, landId, iso, conversationId, projectId)
     },
-    [channel, landId, conversationId],
+    [channel, landId, projectId, conversationId],
   )
 
   const scrollToBottom = useCallback(
@@ -621,7 +620,7 @@ export function ChatWindow({
             </div>
           )}
 
-          <ChatInput onSend={sendMessage} disabled={isSending || Boolean(error)} />
+          <ChatInput onSend={sendMessage} disabled={isSending} />
         </>
       )}
     </div>

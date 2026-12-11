@@ -30,7 +30,7 @@ export function paymentMethodLabel(
   network: MobileMoneyNetwork | null | undefined,
 ): string {
   if (method === 'stripe') {
-    return 'Card · Stripe (legacy row)'
+    return 'Card · Stripe'
   }
   if (method === 'flutterwave' && network === 'mtn') {
     return 'MTN MoMo payout'
@@ -75,11 +75,11 @@ export function checkoutCtaLabel(choice: PaymentChoice, amountUsd: number | null
 export function checkoutProviderHint(choice: PaymentChoice): string {
   switch (choice) {
     case 'mtn':
-      return 'Sends UGX from the company Flutterwave balance to the seller’s MTN MoMo wallet.'
+      return 'Sends UGX to the seller’s MTN MoMo wallet from company mobile-money balance.'
     case 'airtel':
-      return 'Sends UGX from the company Flutterwave balance to the seller’s Airtel Money wallet.'
+      return 'Sends UGX to the seller’s Airtel Money wallet from company mobile-money balance.'
     case 'manual':
-      return 'C-15: generates a unique WU-{project}-{timestamp} code for Western Union, Venmo, SendUp, or bank wire. Confirm after funds land — that mints the receipt.'
+      return 'Creates a unique Western Union / Venmo / wire reference. Confirm after funds arrive to issue the receipt.'
     case 'crypto':
       return 'Deposit crypto to company capital under Finance → Crypto capital, then pay the seller here with MoMo or wire. Crypto does not mint a seller receipt by itself.'
   }

@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       return errorResponse(`Land record not found: ${landError?.message ?? 'unknown error'}`, 404)
     }
 
-    const portalUrl = `${getAppUrl()}/admin/chat`
+    const portalUrl = `${getAppUrl()}/admin/chat?land=${encodeURIComponent(body.landId)}`
     const adminName = admin.full_name ?? admin.email
     const sellerName = seller?.full_name ?? seller?.email ?? 'Land owner'
 

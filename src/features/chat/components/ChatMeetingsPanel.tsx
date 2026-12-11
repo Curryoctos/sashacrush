@@ -74,6 +74,9 @@ export function ChatMeetingsPanel({
       if (projectId) query = query.eq('project_id', projectId)
       else query = query.is('project_id', null)
 
+      if (conversationId) query = query.eq('conversation_id', conversationId)
+      else query = query.is('conversation_id', null)
+
       const { data, error: queryError } = await query
       if (queryError) throw queryError
       return (data ?? []) as ChatMeeting[]

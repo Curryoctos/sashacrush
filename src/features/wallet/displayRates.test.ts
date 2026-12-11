@@ -45,7 +45,7 @@ describe('fetchFreshTransactionRates', () => {
     )
 
     await expect(fetchFreshTransactionRates()).rejects.toThrow(
-      /Live rate unavailable/,
+      /Live rates unavailable/,
     )
   })
 })

@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
       return errorResponse(`Seller profile not found: ${sellerError?.message ?? 'invalid seller'}`, 404)
     }
 
-    const portalUrl = `${getAppUrl()}/seller/chat`
+    const portalUrl = `${getAppUrl()}/seller/chat?land=${encodeURIComponent(body.landId)}`
     const sellerName = seller.full_name ?? seller.email
 
     const html = adminMessageEmail({

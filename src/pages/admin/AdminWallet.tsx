@@ -98,7 +98,7 @@ export function AdminWalletPage() {
 
       {!treasuryConfigured ? (
         <p className="ui-alert-warning" role="status">
-          Crypto capital deposits are not available on this environment. Use{' '}
+          Crypto capital deposits aren’t available right now. Use{' '}
           <Link className="underline" to="/admin/payments">
             Seller payouts
           </Link>{' '}
@@ -127,8 +127,8 @@ export function AdminWalletPage() {
             title="Connect wallet"
             description={
               treasuryConfigured
-                ? 'Desktop: MetaMask. Mobile: WalletConnect. Connection is one click; balances are read-only via ethers.js.'
-                : 'You can still connect to inspect balances. Convert to capital is not available on this environment.'
+                ? 'Desktop: MetaMask. Mobile: WalletConnect. Connection is one click; balances are read-only from your wallet.'
+                : 'You can still connect to inspect balances. Convert to capital isn’t available right now.'
             }
           />
           <div className="flex flex-wrap gap-2">
@@ -156,7 +156,7 @@ export function AdminWalletPage() {
           ) : null}
           {!wallet.walletConnectConfigured ? (
             <p className="mt-3 text-sm text-muted">
-              WalletConnect is not available on this environment.
+              WalletConnect isn’t available right now.
             </p>
           ) : null}
         </Card>
@@ -214,7 +214,7 @@ export function AdminWalletPage() {
           <Card>
             <CardHeader
               title="Convert to capital"
-              description="Fresh rate lock → send to treasury → server verifies recipient, asset, amount, and confirmations. Credits company capital only."
+              description="Lock a rate, approve the transfer, then we verify it on-chain and credit company capital. Pay sellers separately."
             />
             {canConvertAndPay ? (
               <Link to="/admin/wallet/convert">
@@ -228,7 +228,7 @@ export function AdminWalletPage() {
             {!canConvertAndPay ? (
               <p className="mt-3 text-sm text-muted">
                 {!treasuryConfigured
-                  ? 'Crypto capital is not available on this environment.'
+                  ? 'Crypto capital deposits aren’t available right now.'
                   : onWrongChain
                     ? 'Switch the wallet to Ethereum mainnet first.'
                     : ratesQuery.data?.stale
@@ -251,7 +251,7 @@ export function AdminWalletPage() {
       <Card>
         <CardHeader
           title="Crypto ledger"
-          description="Admin-only on-chain deposits and legacy rows. Tx hashes stay off seller PDFs."
+          description="Verified crypto deposits. Transaction hashes never appear on seller receipts."
         />
         {ledgerQuery.isLoading ? (
           <p className="text-sm text-muted">Loading ledger…</p>

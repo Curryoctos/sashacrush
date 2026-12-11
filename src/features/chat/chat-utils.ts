@@ -140,12 +140,26 @@ export function countUnreadMessages(
   ).length
 }
 
+/** Shared channel thread (not a private direct/group conversation). */
+export function isSharedThreadMessage(
+  message: Pick<ChatMessage, 'conversation_id' | 'peer_id'>,
+): boolean {
+  return message.conversation_id == null && message.peer_id == null
+}
+
+/**
+ * lastRead key. Land/executive keep the legacy `channel:land|global` shape.
+ * Project chats use `channel:project:<id>` so they do not collide.
+ */
 export function unreadStorageKey(
   channel: ChatMessage['channel'],
   landId: string | null,
   conversationId: string | null = null,
+  projectId: string | null = null,
 ): string {
-  const base = `sashacrush:chat:lastRead:${channel}:${landId ?? 'global'}`
+  const base = projectId
+    ? `sashacrush:chat:lastRead:${channel}:project:${projectId}`
+    : `sashacrush:chat:lastRead:${channel}:${landId ?? 'global'}`
   return conversationId ? `${base}:conv:${conversationId}` : base
 }
 
@@ -153,8 +167,11 @@ export function readLastReadAt(
   channel: ChatMessage['channel'],
   landId: string | null,
   conversationId: string | null = null,
+  projectId: string | null = null,
 ): string | null {
-  return localStorage.getItem(unreadStorageKey(channel, landId, conversationId))
+  return localStorage.getItem(
+    unreadStorageKey(channel, landId, conversationId, projectId),
+  )
 }
 
 export function writeLastReadAt(
@@ -162,8 +179,12 @@ export function writeLastReadAt(
   landId: string | null,
   iso: string,
   conversationId: string | null = null,
+  projectId: string | null = null,
 ): void {
-  localStorage.setItem(unreadStorageKey(channel, landId, conversationId), iso)
+  localStorage.setItem(
+    unreadStorageKey(channel, landId, conversationId, projectId),
+    iso,
+  )
 }
 
 export function getUnreadCount(
@@ -172,10 +193,15 @@ export function getUnreadCount(
   messages: ChatMessage[],
   currentUserId?: string,
   conversationId: string | null = null,
+  projectId: string | null = null,
 ): number {
+  const scoped = conversationId
+    ? messages.filter((message) => message.conversation_id === conversationId)
+    : messages.filter(isSharedThreadMessage)
+
   return countUnreadMessages(
-    messages,
+    scoped,
     currentUserId,
-    readLastReadAt(channel, landId, conversationId),
+    readLastReadAt(channel, landId, conversationId, projectId),
   )
 }

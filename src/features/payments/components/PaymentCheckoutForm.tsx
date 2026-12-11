@@ -220,7 +220,7 @@ export function PaymentCheckoutForm({
     <Card>
       <CardHeader
         title="Record purchase"
-        description={`Disburse toward ${targetTitle}. MoMo sends from Flutterwave; manual uses a WU reference.`}
+        description={`Disburse toward ${targetTitle}. Mobile money pays the seller directly; manual creates a wire/WU reference.`}
       />
 
       <form onSubmit={(event) => void handleSubmit(event)} className="space-y-5">
@@ -461,7 +461,7 @@ export function PaymentCheckoutForm({
             {paymentChoice === 'manual' && (
               <div className="rounded-xl border border-border bg-surface px-4 py-4">
                 <p className="text-[11px] font-semibold tracking-[0.12em] text-muted uppercase">
-                  Reconciliation reference · C-15
+                  Reconciliation reference
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <p className="font-mono text-[18px] font-semibold tracking-tight text-ink">

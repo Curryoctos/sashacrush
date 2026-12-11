@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/Button'
@@ -6,13 +7,45 @@ import { BackArrow } from '@/components/ui/BackArrow'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { DealCards, HierarchyNav } from '@/components/hierarchy/Hierarchy'
 import { ChatWindow } from '@/features/chat/components/ChatWindow'
+import { UnreadBadge } from '@/features/chat/components/UnreadBadge'
+import { getUnreadCount, isSharedThreadMessage } from '@/features/chat/chat-utils'
 import { useSellerLands } from '@/features/seller/useSellerLands'
+import { useAuth } from '@/hooks/useAuth'
 import { useLandHierarchyNav } from '@/hooks/useLandHierarchyNav'
+import { supabase } from '@/lib/supabase'
+import type { ChatMessage } from '@/types'
 
 export function SellerChatPage() {
+  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const { lands, isLoading, error } = useSellerLands()
-  const { selectedLand, setNavigation } = useLandHierarchyNav(lands)
+  const { selectedLand, selectedLandId, setNavigation } = useLandHierarchyNav(lands)
+
+  const unreadQuery = useQuery({
+    queryKey: ['seller-chat-unread', selectedLandId],
+    enabled: Boolean(selectedLandId),
+    queryFn: async (): Promise<ChatMessage[]> => {
+      const { data, error: queryError } = await supabase
+        .from('chat_messages')
+        .select(
+          'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id',
+        )
+        .eq('channel', 'seller_channel')
+        .eq('land_id', selectedLandId!)
+        .order('created_at', { ascending: true })
+        .limit(100)
+      if (queryError) return []
+      return ((data ?? []) as ChatMessage[]).filter(isSharedThreadMessage)
+    },
+    refetchInterval: 10_000,
+  })
+
+  const unreadCount = getUnreadCount(
+    'seller_channel',
+    selectedLandId,
+    unreadQuery.data ?? [],
+    user?.id,
+  )
 
   // Keep single-deal sellers able to deep-open via ?land=
   useEffect(() => {
@@ -80,7 +113,10 @@ export function SellerChatPage() {
             />
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="ui-section-title">{selectedLand.title}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="ui-section-title">{selectedLand.title}</h2>
+              <UnreadBadge count={unreadCount} />
+            </div>
             {lands.length > 1 && (
               <Button
                 variant="secondary"

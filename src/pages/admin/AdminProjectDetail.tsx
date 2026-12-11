@@ -113,13 +113,13 @@ export function AdminProjectDetailPage() {
     const row = (contributionsQuery.data ?? []).find((c) => c.id === contributionId)
     if (!row) return
     if (row.method === 'stripe') {
-      setMsg('Stripe contributions confirm via webhook only — do not confirm manually.')
+      setMsg('Card contributions confirm automatically — do not confirm manually.')
       return
     }
 
     if (row.method === 'crypto') {
       const ok = window.confirm(
-        `Verify on-chain and confirm crypto contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nThis calls the Ethereum RPC and only raises funding after treasury receipt is confirmed.`,
+        `Verify this crypto contribution of $${Number(row.amount_usd).toFixed(2)} from ${row.contributor_name}?\n\nReference: ${row.reference}\n\nFunding increases only after the transfer is confirmed on Ethereum.`,
       )
       if (!ok) return
 
@@ -594,16 +594,17 @@ export function AdminProjectDetailPage() {
           <section className="ui-panel space-y-3 p-5 sm:p-6">
             <h2 className="ui-section-title">Inbound contributions</h2>
             <p className="ui-section-desc">
-              Card (Stripe) confirms via webhook only. Wire / MoMo stay pending
-              until you verify offline. Crypto confirms via on-chain verify of the
-              pasted tx hash — then funding rises (not company capital).
+              Card contributions confirm automatically. Wire / mobile money stay
+              pending until you verify offline. Crypto confirms after on-chain
+              verification of the pasted transaction hash — then project funding
+              rises.
             </p>
             {contributionsQuery.isLoading ? (
               <p className="text-[13px] text-muted">Loading…</p>
             ) : (contributionsQuery.data ?? []).length === 0 ? (
               <EmptyState
                 title="No contributions yet"
-                description="Public contribute flow writes rows here."
+                description="Contributions from the public project page appear here."
               />
             ) : (
               <ul className="divide-y divide-border">
@@ -647,7 +648,7 @@ export function AdminProjectDetailPage() {
                       ) : null}
                       {row.status === 'pending' && row.method === 'stripe' ? (
                         <span className="text-[12px] text-muted">
-                          Awaiting Stripe webhook
+                          Awaiting card confirmation
                         </span>
                       ) : null}
                     </div>

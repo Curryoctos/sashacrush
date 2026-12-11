@@ -12,7 +12,10 @@ import {
 } from '@/components/hierarchy/Hierarchy'
 import { ChatWindow } from '@/features/chat/components/ChatWindow'
 import { UnreadBadge } from '@/features/chat/components/UnreadBadge'
-import { countUnreadMessages, readLastReadAt } from '@/features/chat/chat-utils'
+import {
+  getUnreadCount,
+  isSharedThreadMessage,
+} from '@/features/chat/chat-utils'
 import { ProjectChatPanel } from '@/features/projects/components/ProjectChatPanel'
 import { ProjectLibraryShell } from '@/features/projects/components/ProjectLibraryShell'
 import { useLandHierarchyNav } from '@/hooks/useLandHierarchyNav'
@@ -27,7 +30,9 @@ async function fetchMessagesSnapshot(
 ): Promise<ChatMessage[]> {
   let query = supabase
     .from('chat_messages')
-    .select('id, channel, land_id, sender_id, body, created_at')
+    .select(
+      'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id',
+    )
     .eq('channel', channel)
     .order('created_at', { ascending: true })
     .limit(100)
@@ -43,7 +48,7 @@ async function fetchMessagesSnapshot(
     return []
   }
 
-  return (data ?? []) as ChatMessage[]
+  return ((data ?? []) as ChatMessage[]).filter(isSharedThreadMessage)
 }
 
 export function AdminChatPage() {
@@ -93,16 +98,18 @@ export function AdminChatPage() {
     refetchInterval: 10_000,
   })
 
-  const sellerUnread = countUnreadMessages(
+  const sellerUnread = getUnreadCount(
+    'seller_channel',
+    selectedLandId,
     sellerUnreadQuery.data ?? [],
     user?.id,
-    readLastReadAt('seller_channel', selectedLandId),
   )
 
-  const executiveUnread = countUnreadMessages(
+  const executiveUnread = getUnreadCount(
+    'executive_channel',
+    null,
     executiveUnreadQuery.data ?? [],
     user?.id,
-    readLastReadAt('executive_channel', null),
   )
 
   const dealCards = useMemo(
@@ -205,6 +212,10 @@ export function AdminChatPage() {
           </div>
           {landsQuery.isLoading ? (
             <p className="text-sm text-muted">Loading deals…</p>
+          ) : landsQuery.isError ? (
+            <p className="ui-alert-danger" role="alert">
+              Could not load deals. Please try again.
+            </p>
           ) : (
             <DealCards
               deals={dealCards}

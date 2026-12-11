@@ -19,7 +19,7 @@ export const PAYMENT_FOLDER_DESCRIPTIONS: Record<PaymentFolderId, string> = {
   balance: 'Spent vs funding goal for this project',
   collect: 'Record a purchase or disbursement toward the project — with a reason',
   'needs-action':
-    'Clear Flutterwave MoMo queues and confirm WU / Venmo / Wire references after money lands',
+    'Confirm pending mobile-money payouts and offline wire/WU references after funds arrive',
   history: 'Past purchases, reasons, and receipts',
 }
 

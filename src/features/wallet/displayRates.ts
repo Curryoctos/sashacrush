@@ -152,10 +152,6 @@ export async function fetchFreshTransactionRates(): Promise<{
     }
     return { cryptoUsd, usdToUgx, fetchedAt }
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : 'Live rate unavailable'
-    throw new Error(
-      `Live rate unavailable — cannot initiate crypto payment. (${message})`,
-    )
+    throw new Error('Live rates unavailable. Try again in a moment.')
   }
 }

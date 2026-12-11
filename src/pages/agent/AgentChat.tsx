@@ -7,7 +7,10 @@ import { PageHeader } from '@/components/ui/PageHeader'
 import { DealCards, HierarchyNav } from '@/components/hierarchy/Hierarchy'
 import { ChatWindow } from '@/features/chat/components/ChatWindow'
 import { UnreadBadge } from '@/features/chat/components/UnreadBadge'
-import { countUnreadMessages, readLastReadAt } from '@/features/chat/chat-utils'
+import {
+  getUnreadCount,
+  isSharedThreadMessage,
+} from '@/features/chat/chat-utils'
 import { useLandHierarchyNav } from '@/hooks/useLandHierarchyNav'
 import { useAuth } from '@/hooks/useAuth'
 import { supabase } from '@/lib/supabase'
@@ -16,7 +19,9 @@ import type { ChatMessage, LandRecord } from '@/types'
 async function fetchMessagesSnapshot(landId: string): Promise<ChatMessage[]> {
   const { data, error } = await supabase
     .from('chat_messages')
-    .select('id, channel, land_id, sender_id, body, created_at')
+    .select(
+      'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id',
+    )
     .eq('channel', 'seller_channel')
     .eq('land_id', landId)
     .order('created_at', { ascending: true })
@@ -26,7 +31,7 @@ async function fetchMessagesSnapshot(landId: string): Promise<ChatMessage[]> {
     return []
   }
 
-  return (data ?? []) as ChatMessage[]
+  return ((data ?? []) as ChatMessage[]).filter(isSharedThreadMessage)
 }
 
 export function AgentChatPage() {
@@ -60,10 +65,11 @@ export function AgentChatPage() {
     refetchInterval: 10_000,
   })
 
-  const unreadCount = countUnreadMessages(
+  const unreadCount = getUnreadCount(
+    'seller_channel',
+    selectedLandId,
     unreadQuery.data ?? [],
     user?.id,
-    readLastReadAt('seller_channel', selectedLandId),
   )
 
   const dealCards = useMemo(
@@ -89,7 +95,13 @@ export function AgentChatPage() {
         <p className="text-sm text-muted">Loading deals…</p>
       )}
 
-      {!selectedLand && !landsQuery.isLoading && (
+      {landsQuery.isError && (
+        <p className="ui-alert-danger" role="alert">
+          Could not load deals. Please try again.
+        </p>
+      )}
+
+      {!selectedLand && !landsQuery.isLoading && !landsQuery.isError && (
         <DealCards
           deals={dealCards}
           onSelect={(id) => setNavigation(id, null)}

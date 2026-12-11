@@ -161,7 +161,7 @@ export function useAllPayments() {
         throw new Error(
           payment.method === 'flutterwave'
             ? 'Flutterwave payouts confirm automatically when Flutterwave reports success. Manual confirm is not allowed.'
-            : 'Stripe payments confirm automatically via webhook. Manual confirm is not allowed.',
+            : 'Card payments confirm automatically when the payment provider reports success. Manual confirm isn’t available.',
         )
       }
 

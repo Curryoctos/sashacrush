@@ -29,7 +29,7 @@ export function useSellerUnreadCount() {
       const { data: messages, error: messagesError } = await supabase
         .from('chat_messages')
         .select(
-          'id, channel, land_id, sender_id, body, created_at, attachment_path, attachment_mime, attachment_name, attachment_bytes',
+          'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id, attachment_path, attachment_mime, attachment_name, attachment_bytes',
         )
         .eq('channel', 'seller_channel')
         .in('land_id', landIds)
@@ -45,7 +45,10 @@ export function useSellerUnreadCount() {
           (message) => message.land_id === landId,
         ) as ChatMessage[]
 
-        return total + getUnreadCount('seller_channel', landId, landMessages, user!.id)
+        return (
+          total +
+          getUnreadCount('seller_channel', landId, landMessages, user!.id)
+        )
       }, 0)
     },
     refetchInterval: 30_000,

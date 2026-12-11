@@ -123,7 +123,7 @@ export function LoginPage() {
         message.includes('Could not reach the server')
       ) {
         setError(
-          'Cannot reach the sign-in service. Hard-refresh this page (clear site data / unregister the service worker) and try again.',
+          'Cannot reach the sign-in service. Check your connection and try again.',
         )
       } else {
         setError(message)

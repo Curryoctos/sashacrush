@@ -168,8 +168,8 @@ export function AdminCapitalPage() {
       {capital && capital.raisedUsd === 0 && capital.disbursedUsd === 0 ? (
         <p className="text-sm text-muted" role="status">
           No confirmed capital yet. Agents fund deal capital under their Capital
-          hub; you confirm offline rows here. Stripe investments confirm via
-          webhook.
+          hub; you confirm offline rows here. Card investments confirm
+          automatically when payment succeeds.
         </p>
       ) : null}
 

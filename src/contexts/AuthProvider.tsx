@@ -190,7 +190,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }>('sign-in-with-pin', { email: email.trim().toLowerCase(), pin }, 'PIN sign-in failed.')
 
     if (!result.token_hash) {
-      throw new Error('PIN sign-in did not return a session token.')
+      throw new Error('PIN sign-in failed. Check your PIN and try again.')
     }
 
     const { data, error } = await supabase.auth.verifyOtp({

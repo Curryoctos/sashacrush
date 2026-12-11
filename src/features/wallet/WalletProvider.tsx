@@ -208,7 +208,7 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       const projectId = getWalletConnectProjectId()
       if (!projectId) {
         throw new Error(
-          'WalletConnect is not available on this environment.',
+          'WalletConnect isn’t available right now.',
         )
       }
 

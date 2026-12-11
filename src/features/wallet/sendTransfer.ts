@@ -60,7 +60,9 @@ export async function sendTreasuryTransfer(input: {
 
   const configured = getTreasuryAddress()
   if (configured && configured !== treasury) {
-    throw new Error('Treasury address does not match the configured company wallet.')
+    throw new Error(
+      'This transfer does not match the company receive address. Cancel and try again.',
+    )
   }
 
   const signer = await input.provider.getSigner()

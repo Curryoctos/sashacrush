@@ -183,7 +183,7 @@ export function AdminWalletConvertPage() {
       return
     }
     if (!treasuryAddress) {
-      setError('Crypto capital deposits are not available on this environment.')
+      setError('Crypto capital deposits aren’t available right now.')
       return
     }
     if (!user?.id) {
@@ -218,7 +218,7 @@ export function AdminWalletConvertPage() {
       ])
 
       notifySuccess(
-        `Treasury deposit verified. ${formatUsd(result.amountUsd)} capital credited. Tx ${shortenAddress(result.txHash)}. Pay the seller via MoMo or wire.`,
+        `Deposit verified. ${formatUsd(result.amountUsd)} added to company capital. Tx ${shortenAddress(result.txHash)}. Pay the seller separately via mobile money or wire.`,
       )
       navigate('/admin/wallet')
     } catch (err) {
@@ -282,14 +282,14 @@ export function AdminWalletConvertPage() {
       <PageHeader
         backTo="/admin/wallet"
         backLabel="Crypto"
-        eyebrow="Conversion kit · C-09"
+        eyebrow="Crypto → capital"
         title="Convert to capital"
-        description="Fresh rate → approve transfer to treasury → server verifies on-chain → company capital increases. Pay sellers separately with MoMo or wire."
+        description="Lock a rate, approve the transfer, then we verify it on-chain and credit company capital. Pay sellers separately with mobile money or wire."
       />
 
       {!treasuryAddress ? (
         <p className="ui-alert-warning" role="status">
-          Crypto capital deposits are not available on this environment. Use{' '}
+          Crypto capital deposits aren’t available right now. Use{' '}
           <Link className="underline" to="/admin/payments">
             Seller payouts
           </Link>{' '}

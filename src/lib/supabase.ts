@@ -6,7 +6,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
 if (!supabaseUrl || !supabaseAnonKey) {
   throw new Error(
-    'This app is not configured to reach the backend. Contact your administrator.',
+    'This app can’t reach the server. Contact your administrator.',
   )
 }
 

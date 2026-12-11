@@ -51,7 +51,7 @@ export function StaffMfaSetupPage({ backPath }: StaffMfaSetupPageProps) {
       setError(
         enrollError instanceof Error
           ? enrollError.message
-          : 'MFA enrollment is unavailable. Enable Authenticator MFA in Supabase Auth settings.',
+          : 'Two-factor setup is temporarily unavailable. Contact your administrator.',
       )
     } finally {
       setIsStarting(false)
