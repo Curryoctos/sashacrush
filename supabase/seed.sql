@@ -231,6 +231,46 @@ ON CONFLICT (id) DO UPDATE SET
   land_id = COALESCE(EXCLUDED.land_id, public.projects.land_id),
   updated_at = now();
 
+-- Company capital must exist before any open payment (go-live capital shortfall guard).
+INSERT INTO public.investor_consents (agent_id, terms_version)
+VALUES (
+  'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+  public.current_investment_terms_version()
+)
+ON CONFLICT (agent_id, terms_version) DO NOTHING;
+
+INSERT INTO public.investments (
+  agent_id,
+  land_id,
+  amount_usd,
+  amount_ugx,
+  rate_used,
+  method,
+  reference,
+  notes,
+  status
+)
+VALUES (
+  'c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33',
+  'e4eebc99-9c0b-4ef8-bb6d-6bb9bd380a55',
+  100000,
+  370000000,
+  3700,
+  'bank_transfer',
+  'SEED-CAPITAL-MUBENDE-001',
+  'Seed company capital for local/CI disbursement demos',
+  'pending'
+);
+
+UPDATE public.investments
+SET
+  status = 'confirmed',
+  confirmed_by = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+  confirmed_at = now(),
+  updated_at = now()
+WHERE reference = 'SEED-CAPITAL-MUBENDE-001'
+  AND status = 'pending';
+
 -- Payment record — sellers must NEVER see this via RLS
 INSERT INTO public.payments (
   land_id, project_id, amount_usd, amount_ugx, method, status, disbursement_reason
