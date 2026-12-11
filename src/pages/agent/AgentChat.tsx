@@ -60,7 +60,7 @@ export function AgentChatPage() {
       const { data, error } = await supabase
         .from('projects')
         .select('id, title')
-        .neq('status', 'archived')
+        .neq('status', 'cancelled')
         .order('title')
       if (error) throw error
       return (data ?? []) as Array<{ id: string; title: string }>
