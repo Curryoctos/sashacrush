@@ -8,6 +8,7 @@ import {
   PROJECT_FOLDER_DESCRIPTIONS,
   PROJECT_FOLDER_LABELS,
   type ProjectFolderId,
+  type ProjectLibraryPortal,
 } from '@/features/projects/projectFolders'
 import { supabase } from '@/lib/supabase'
 import type { Project } from '@/types/projects'
@@ -16,6 +17,7 @@ interface ProjectLibraryShellProps {
   projectId: string
   folder: ProjectFolderId
   children: ReactNode
+  portal?: ProjectLibraryPortal
 }
 
 /** Shared chrome when a library page is opened scoped to a project. */
@@ -23,6 +25,7 @@ export function ProjectLibraryShell({
   projectId,
   folder,
   children,
+  portal = 'admin',
 }: ProjectLibraryShellProps) {
   const navigate = useNavigate()
   const projectQuery = useQuery({
@@ -57,12 +60,23 @@ export function ProjectLibraryShell({
   })
 
   const project = projectQuery.data
-  const fundingPath = project ? `/admin/funding/${project.slug}` : '/admin/funding'
+  const projectPath =
+    portal === 'agent'
+      ? project
+        ? `/agent/projects/${project.slug}`
+        : '/agent/projects'
+      : project
+        ? `/admin/funding/${project.slug}`
+        : '/admin/funding'
+  const projectsListPath =
+    portal === 'agent' ? '/agent/projects' : '/admin/projects'
+  const chatBackPath =
+    portal === 'agent' ? '/agent/chat?folder=project' : '/admin/chat'
 
   return (
     <div className="ui-page space-y-5">
       <PageHeader
-        backTo={fundingPath}
+        backTo={projectPath}
         backLabel={project?.title ?? 'Project'}
         title={PROJECT_FOLDER_LABELS[folder]}
         description={
@@ -73,15 +87,36 @@ export function ProjectLibraryShell({
       />
 
       <HierarchyNav
-        crumbs={[
-          { label: 'Projects', onClick: () => navigate('/admin/projects') },
-          { label: 'Funding', onClick: () => navigate('/admin/funding') },
-          {
-            label: project?.title ?? 'Project',
-            onClick: () => navigate(fundingPath),
-          },
-          { label: PROJECT_FOLDER_LABELS[folder] },
-        ]}
+        crumbs={
+          portal === 'agent'
+            ? [
+                { label: 'Messages', onClick: () => navigate(chatBackPath) },
+                {
+                  label: 'Project staff',
+                  onClick: () => navigate(chatBackPath),
+                },
+                {
+                  label: project?.title ?? 'Project',
+                  onClick: () => navigate(projectPath),
+                },
+                { label: PROJECT_FOLDER_LABELS[folder] },
+              ]
+            : [
+                {
+                  label: 'Projects',
+                  onClick: () => navigate(projectsListPath),
+                },
+                {
+                  label: 'Funding',
+                  onClick: () => navigate('/admin/funding'),
+                },
+                {
+                  label: project?.title ?? 'Project',
+                  onClick: () => navigate(projectPath),
+                },
+                { label: PROJECT_FOLDER_LABELS[folder] },
+              ]
+        }
       />
 
       {projectQuery.isLoading ? (
@@ -97,7 +132,7 @@ export function ProjectLibraryShell({
       {project ? (
         <p className="text-[13px] text-muted">
           Scoped to{' '}
-          <Link className="font-medium text-ink underline" to={fundingPath}>
+          <Link className="font-medium text-ink underline" to={projectPath}>
             {project.title}
           </Link>
         </p>

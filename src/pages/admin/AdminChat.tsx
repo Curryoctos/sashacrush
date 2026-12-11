@@ -85,11 +85,26 @@ export function AdminChatPage() {
         ? 'land-owner'
         : null
 
-  const sellerUnreadQuery = useQuery({
-    queryKey: ['chat-unread', 'seller_channel', selectedLandId],
-    enabled: Boolean(selectedLandId),
-    queryFn: () => fetchMessagesSnapshot('seller_channel', selectedLandId),
-    refetchInterval: 10_000,
+  const landUnreadSnapshots = useQuery({
+    queryKey: ['admin-chat-land-unreads', lands.map((l) => l.id).join(',')],
+    enabled: !projectId && lands.length > 0 && Boolean(user?.id),
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('chat_messages')
+        .select(
+          'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id',
+        )
+        .eq('channel', 'seller_channel')
+        .in(
+          'land_id',
+          lands.map((land) => land.id),
+        )
+        .order('created_at', { ascending: true })
+        .limit(500)
+
+      return ((data ?? []) as ChatMessage[]).filter(isSharedThreadMessage)
+    },
+    refetchInterval: 15_000,
   })
 
   const executiveUnreadQuery = useQuery({
@@ -98,12 +113,27 @@ export function AdminChatPage() {
     refetchInterval: 10_000,
   })
 
-  const sellerUnread = getUnreadCount(
-    'seller_channel',
-    selectedLandId,
-    sellerUnreadQuery.data ?? [],
-    user?.id,
+  const unreadByLand = useMemo(() => {
+    const map = new Map<string, number>()
+    const rows = landUnreadSnapshots.data ?? []
+    for (const land of lands) {
+      const landRows = rows.filter((row) => row.land_id === land.id)
+      map.set(
+        land.id,
+        getUnreadCount('seller_channel', land.id, landRows, user?.id),
+      )
+    }
+    return map
+  }, [landUnreadSnapshots.data, lands, user?.id])
+
+  const landOwnerUnread = useMemo(
+    () => [...unreadByLand.values()].reduce((sum, n) => sum + n, 0),
+    [unreadByLand],
   )
+
+  const sellerUnread = selectedLandId
+    ? (unreadByLand.get(selectedLandId) ?? 0)
+    : 0
 
   const executiveUnread = getUnreadCount(
     'executive_channel',
@@ -114,12 +144,16 @@ export function AdminChatPage() {
 
   const dealCards = useMemo(
     () =>
-      lands.map((land) => ({
-        id: land.id,
-        title: land.title,
-        hint: 'Open conversation',
-      })),
-    [lands],
+      lands.map((land) => {
+        const unread = unreadByLand.get(land.id) ?? 0
+        return {
+          id: land.id,
+          title: land.title,
+          hint: unread > 0 ? `${unread} unread` : 'Open conversation',
+          badge: <UnreadBadge count={unread} />,
+        }
+      }),
+    [lands, unreadByLand],
   )
 
   if (projectId) {
@@ -147,6 +181,7 @@ export function AdminChatPage() {
               title: 'Land owner chat',
               description: 'Deal-scoped seller conversations',
               icon: <Building2 className="h-5 w-5" />,
+              count: landOwnerUnread > 0 ? landOwnerUnread : undefined,
               onSelect: () => setNavigation(null, 'land-owner'),
             },
             {

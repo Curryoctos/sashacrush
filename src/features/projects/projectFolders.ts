@@ -66,13 +66,32 @@ export function isProjectFolder(
   )
 }
 
+export type ProjectLibraryPortal = 'admin' | 'agent'
+
 /** Deep-link into the shared library page for this project. */
 export function projectLibraryPath(
   projectId: string,
   folder: ProjectFolderId,
   projectSlug?: string,
+  portal: ProjectLibraryPortal = 'admin',
 ): string {
   const q = `project=${encodeURIComponent(projectId)}`
+  if (portal === 'agent') {
+    switch (folder) {
+      case 'messages':
+        return `/agent/chat?${q}`
+      case 'overview':
+      case 'participants':
+      case 'updates':
+        return projectSlug
+          ? `/agent/projects/${encodeURIComponent(projectSlug)}`
+          : '/agent/projects'
+      default:
+        // Agent portal only hosts project staff chat; other libraries stay admin.
+        return `/agent/chat?${q}`
+    }
+  }
+
   switch (folder) {
     case 'documents':
       return `/admin/documents?${q}`

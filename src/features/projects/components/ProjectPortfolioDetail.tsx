@@ -3,6 +3,7 @@ import { MapPin } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, PageHeader } from '@/components/ui/PageHeader'
+import { ProjectWorkspaceFolders } from '@/features/projects/components/ProjectWorkspaceFolders'
 import { fundingPercentage } from '@/features/projects/projectUtils'
 import {
   PROJECT_STATUS_LABEL,
@@ -18,6 +19,8 @@ interface ProjectPortfolioDetailProps {
   backLabel: string
   /** Show public contribute CTA (agents / investors). */
   showContribute?: boolean
+  /** Optional deep-link into project staff messages (agent portal). */
+  messagesTo?: string | null
 }
 
 /** Read-only project detail for executive and agent portals. */
@@ -26,6 +29,7 @@ export function ProjectPortfolioDetail({
   backTo,
   backLabel,
   showContribute = false,
+  messagesTo = null,
 }: ProjectPortfolioDetailProps) {
   const { project, participants, updates, milestones, isLoading, error } =
     useProject(slug)
@@ -73,6 +77,13 @@ export function ProjectPortfolioDetail({
             <Badge tone={projectStatusTone(project.status)}>
               {PROJECT_STATUS_LABEL[project.status]}
             </Badge>
+            {messagesTo ? (
+              <Link to={messagesTo}>
+                <Button size="sm" variant="secondary">
+                  Project messages
+                </Button>
+              </Link>
+            ) : null}
             {showContribute ? (
               <Link to={`/projects/${project.slug}`}>
                 <Button size="sm">Support this project</Button>
@@ -122,6 +133,14 @@ export function ProjectPortfolioDetail({
           {[project.location_name, project.country].filter(Boolean).join(', ')}
         </p>
       </section>
+
+      {messagesTo ? (
+        <ProjectWorkspaceFolders
+          projectId={project.id}
+          projectSlug={project.slug}
+          portal="agent"
+        />
+      ) : null}
 
       <section className="ui-panel space-y-3 p-5 sm:p-6">
         <h2 className="ui-section-title">

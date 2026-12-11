@@ -36,6 +36,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
 
   const imageInputRef = useRef<HTMLInputElement>(null)
   const docInputRef = useRef<HTMLInputElement>(null)
+  const attachMenuRef = useRef<HTMLDivElement>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const streamRef = useRef<MediaStream | null>(null)
@@ -50,6 +51,24 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount cleanup only
   }, [])
+
+  useEffect(() => {
+    if (!attachMenuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (!attachMenuRef.current?.contains(event.target as Node)) {
+        setAttachMenuOpen(false)
+      }
+    }
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setAttachMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [attachMenuOpen])
 
   useEffect(() => {
     if (!attachment?.type.startsWith('audio/')) {
@@ -293,7 +312,7 @@ export function ChatInput({ onSend, disabled = false }: ChatInputProps) {
       ) : null}
 
       <div className="flex items-end gap-2">
-        <div className="relative">
+        <div className="relative" ref={attachMenuRef}>
           <IconActionButton
             label="Attach"
             icon={<Paperclip className="h-4 w-4" aria-hidden />}

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/useAuth'
 import { fetchAdminUserId } from '@/features/chat/fetchAdminUserId'
 import {
   filterMessagesByQuery,
+  getUnreadCount,
   writeLastReadAt,
 } from '@/features/chat/chat-utils'
 import { contactLabel, type ChatContact } from '@/features/chat/chat-utils'
@@ -19,7 +21,10 @@ import { ChatBubble } from '@/features/chat/components/ChatBubble'
 import { ChatCallPanel } from '@/features/chat/components/ChatCallPanel'
 import { ChatInput } from '@/features/chat/components/ChatInput'
 import { ChatMeetingsPanel } from '@/features/chat/components/ChatMeetingsPanel'
+import { UnreadBadge } from '@/features/chat/components/UnreadBadge'
 import { formatSupabaseError } from '@/lib/supabase-errors'
+import { supabase } from '@/lib/supabase'
+import type { ChatMessage } from '@/types'
 import type { ChatChannel } from '@/types/database'
 
 interface ChatWindowProps {
@@ -73,6 +78,68 @@ export function ChatWindow({
     query: contactQuery,
     setQuery: setContactQuery,
   } = useChatContacts(channel, landId, projectId)
+
+  const browseUnreadQuery = useQuery({
+    queryKey: [
+      'chat-browse-unread',
+      channel,
+      landId,
+      projectId,
+      conversations.map((c) => c.id).join(','),
+    ],
+    enabled: pickerMode === 'browse' && Boolean(user?.id),
+    queryFn: async (): Promise<ChatMessage[]> => {
+      let query = supabase
+        .from('chat_messages')
+        .select(
+          'id, channel, land_id, project_id, sender_id, body, created_at, conversation_id, peer_id',
+        )
+        .eq('channel', channel)
+        .order('created_at', { ascending: true })
+        .limit(300)
+
+      if (projectId) {
+        query = query.eq('project_id', projectId)
+      } else if (channel === 'executive_channel' && !landId) {
+        query = query.is('land_id', null).is('project_id', null)
+      } else if (landId) {
+        query = query.eq('land_id', landId)
+      }
+
+      const { data, error: queryError } = await query
+      if (queryError) return []
+      return (data ?? []) as ChatMessage[]
+    },
+    refetchInterval: 10_000,
+  })
+
+  const sharedUnread = getUnreadCount(
+    channel,
+    landId,
+    browseUnreadQuery.data ?? [],
+    user?.id,
+    null,
+    projectId,
+  )
+
+  const conversationUnread = useMemo(() => {
+    const rows = browseUnreadQuery.data ?? []
+    const map = new Map<string, number>()
+    for (const conv of conversations) {
+      map.set(
+        conv.id,
+        getUnreadCount(channel, landId, rows, user?.id, conv.id, projectId),
+      )
+    }
+    return map
+  }, [
+    browseUnreadQuery.data,
+    conversations,
+    channel,
+    landId,
+    projectId,
+    user?.id,
+  ])
 
   const [adminUserId, setAdminUserId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
@@ -359,12 +426,15 @@ export function ChatWindow({
               <button
                 type="button"
                 onClick={openShared}
-                className="flex w-full flex-col border-b border-border px-3 py-2.5 text-left hover:bg-surface"
+                className="flex w-full items-start justify-between gap-2 border-b border-border px-3 py-2.5 text-left hover:bg-surface"
               >
-                <span className="text-sm font-medium text-ink">Shared thread</span>
-                <span className="text-[12px] text-muted">
-                  Channel-wide messages
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-sm font-medium text-ink">Shared thread</span>
+                  <span className="text-[12px] text-muted">
+                    Channel-wide messages
+                  </span>
                 </span>
+                <UnreadBadge count={sharedUnread} />
               </button>
 
               {conversationsLoading && (
@@ -382,15 +452,18 @@ export function ChatWindow({
                   key={conv.id}
                   type="button"
                   onClick={() => openConversation(conv)}
-                  className="flex w-full flex-col border-b border-border px-3 py-2.5 text-left last:border-b-0 hover:bg-surface"
+                  className="flex w-full items-start justify-between gap-2 border-b border-border px-3 py-2.5 text-left last:border-b-0 hover:bg-surface"
                 >
-                  <span className="text-sm font-medium text-ink">
-                    {conversationLabel(conv)}
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-sm font-medium text-ink">
+                      {conversationLabel(conv)}
+                    </span>
+                    <span className="text-[12px] text-muted">
+                      {conv.kind === 'group' ? 'Group' : 'Direct'}
+                      {conv.member_names ? ` · ${conv.member_names}` : ''}
+                    </span>
                   </span>
-                  <span className="text-[12px] text-muted">
-                    {conv.kind === 'group' ? 'Group' : 'Direct'}
-                    {conv.member_names ? ` · ${conv.member_names}` : ''}
-                  </span>
+                  <UnreadBadge count={conversationUnread.get(conv.id) ?? 0} />
                 </button>
               ))}
             </div>

@@ -53,7 +53,7 @@ function ChatAttachment({ message, isOwn }: { message: ChatMessage; isOwn: boole
   if (failed) {
     return (
       <p className={`mt-2 text-[12px] ${isOwn ? 'text-ink-inverse/70' : 'text-muted'}`}>
-        Attachment unavailable
+        This attachment can’t be opened. Ask the sender to resend it.
       </p>
     )
   }
@@ -155,7 +155,9 @@ export function ChatBubble({
           </Button>
         ) : null}
         <p className={`mt-2 text-[11px] ${isOwn ? 'text-ink-inverse/70' : 'text-muted'}`}>
-          {formatMessageTime(message.created_at)}
+          {message.pending
+            ? 'Sending…'
+            : formatMessageTime(message.created_at)}
         </p>
       </div>
     </div>

@@ -21,6 +21,8 @@ export interface ChatMessage {
   attachment_bytes?: number | null
   sender_name?: string
   is_auto_reply?: boolean
+  /** Local-only pending send; not persisted. */
+  pending?: boolean
 }
 
 export type ChatMessageInsert = Pick<

@@ -275,6 +275,26 @@ export function useChat(
       setIsSending(true)
       setError(null)
 
+      const optimisticId = `optimistic-${crypto.randomUUID()}`
+      const optimistic: ChatMessage = {
+        id: optimisticId,
+        channel,
+        land_id: normalizedProjectId ? null : normalizedLandId,
+        project_id: normalizedProjectId,
+        conversation_id: normalizedConversationId,
+        peer_id: null,
+        sender_id: user.id,
+        body: trimmed,
+        created_at: new Date().toISOString(),
+        attachment_path: null,
+        attachment_mime: file?.type ?? null,
+        attachment_name: file?.name ?? null,
+        attachment_bytes: file?.size ?? null,
+        sender_name: 'You',
+        pending: true,
+      }
+      setMessages((current) => sortMessages([...current, optimistic]))
+
       let uploadedPath: string | null = null
 
       try {
@@ -307,7 +327,7 @@ export function useChat(
             attachment_name: attachment?.name ?? null,
             attachment_bytes: attachment?.bytes ?? null,
           })
-          .select('id')
+          .select(MESSAGE_SELECT)
           .single()
 
         if (insertError) {
@@ -315,14 +335,38 @@ export function useChat(
             void supabase.storage.from('chat').remove([uploadedPath])
           }
           if (isRlsViolation(insertError)) {
-            setError('You do not have permission to send messages in this conversation.')
-            return
+            const message =
+              'You do not have permission to send messages in this conversation.'
+            setError(message)
+            setMessages((current) =>
+              current.filter((row) => row.id !== optimisticId),
+            )
+            throw new Error(message)
           }
           throw insertError
         }
 
         uploadedPath = null
-        let autoReplySent = false
+
+        if (inserted) {
+          const [enriched] = await enrichMessages(
+            [inserted as ChatMessage],
+            user.id,
+            adminUserIdRef.current,
+            channel,
+            user.role,
+          )
+          setMessages((current) => {
+            const withoutOptimistic = current.filter(
+              (row) => row.id !== optimisticId && row.id !== enriched.id,
+            )
+            return sortMessages([...withoutOptimistic, enriched])
+          })
+        } else {
+          setMessages((current) =>
+            current.filter((row) => row.id !== optimisticId),
+          )
+        }
 
         if (
           shouldAutoReply(channel) &&
@@ -333,7 +377,6 @@ export function useChat(
         ) {
           const reply = getAutoReply(trimmed)
           if (reply) {
-            autoReplySent = true
             window.setTimeout(() => {
               void supabase
                 .rpc('send_chat_auto_reply', {
@@ -349,12 +392,8 @@ export function useChat(
           }
         }
 
-        if (
-          user.role === 'seller' &&
-          normalizedLandId &&
-          inserted?.id &&
-          !autoReplySent
-        ) {
+        // Always notify staff of seller messages (auto-reply does not replace email).
+        if (user.role === 'seller' && normalizedLandId && inserted?.id) {
           void notifyAdminSellerMessage(inserted.id, normalizedLandId)
         }
 
@@ -370,7 +409,12 @@ export function useChat(
         if (uploadedPath) {
           void supabase.storage.from('chat').remove([uploadedPath])
         }
-        setError(formatSupabaseError(err as Error))
+        setMessages((current) =>
+          current.filter((row) => row.id !== optimisticId),
+        )
+        const message = formatSupabaseError(err as Error)
+        setError(message)
+        throw new Error(message)
       } finally {
         setIsSending(false)
       }
