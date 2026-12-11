@@ -4,17 +4,16 @@ import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/useAuth'
 import { fetchAdminUserId } from '@/features/chat/fetchAdminUserId'
 import {
+  contactLabel,
+  conversationLabel,
   filterMessagesByQuery,
   getUnreadCount,
   writeLastReadAt,
-} from '@/features/chat/chat-utils'
-import { contactLabel, type ChatContact } from '@/features/chat/chat-utils'
-import { useChatContacts } from '@/features/chat/useChatContacts'
-import {
-  conversationLabel,
-  useChatConversations,
+  type ChatContact,
   type ChatConversationSummary,
-} from '@/features/chat/useChatConversations'
+} from '@/features/chat/chat-utils'
+import { useChatContacts } from '@/features/chat/useChatContacts'
+import { useChatConversations } from '@/features/chat/useChatConversations'
 import { useChat } from '@/features/chat/useChat'
 import { buildPortalCallInvite } from '@/features/chat/callInvite'
 import { ChatBubble } from '@/features/chat/components/ChatBubble'

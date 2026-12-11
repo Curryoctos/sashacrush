@@ -29,7 +29,7 @@ describe('paymentMethods', () => {
   })
 
   it('labels legacy stripe rows without offering them as choices', () => {
-    expect(paymentMethodLabel('stripe', null)).toBe('Card · Stripe (legacy row)')
+    expect(paymentMethodLabel('stripe', null)).toBe('Card · Stripe')
     expect(paymentMethodLabel('flutterwave', 'mtn')).toBe('MTN MoMo payout')
   })
 

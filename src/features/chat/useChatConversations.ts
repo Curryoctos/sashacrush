@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  conversationLabel,
+  type ChatConversationSummary,
+} from '@/features/chat/chat-utils'
 import { formatSupabaseError } from '@/lib/supabase-errors'
 import { supabase } from '@/lib/supabase'
 import type { ChatChannel } from '@/types/database'
 
-export interface ChatConversationSummary {
-  id: string
-  channel: ChatChannel
-  land_id: string | null
-  project_id: string | null
-  kind: 'direct' | 'group'
-  title: string | null
-  created_at: string
-  member_count: number
-  member_names: string | null
-}
-
-export function conversationLabel(conv: ChatConversationSummary): string {
-  if (conv.kind === 'group') {
-    return conv.title?.trim() || 'Group conversation'
-  }
-  return conv.member_names?.trim() || 'Direct conversation'
-}
+export type { ChatConversationSummary }
+export { conversationLabel }
 
 export function useChatConversations(
   channel: ChatChannel,

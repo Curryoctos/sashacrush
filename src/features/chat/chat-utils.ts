@@ -1,12 +1,31 @@
 import { isAutoReplyBody } from '@/features/chat/autoReply'
 import type { ChatMessage } from '@/types'
-import type { Database } from '@/types/database'
+import type { ChatChannel, Database } from '@/types/database'
 
 export interface ChatContact {
   id: string
   email: string
   full_name: string | null
   role: string
+}
+
+export interface ChatConversationSummary {
+  id: string
+  channel: ChatChannel
+  land_id: string | null
+  project_id: string | null
+  kind: 'direct' | 'group'
+  title: string | null
+  created_at: string
+  member_count: number
+  member_names: string | null
+}
+
+export function conversationLabel(conv: ChatConversationSummary): string {
+  if (conv.kind === 'group') {
+    return conv.title?.trim() || 'Group conversation'
+  }
+  return conv.member_names?.trim() || 'Direct conversation'
 }
 
 export function contactLabel(

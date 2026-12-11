@@ -6,6 +6,7 @@ import {
 } from '@/features/chat/callInvite'
 import {
   contactLabel,
+  conversationLabel,
   countUnreadMessages,
   filterMessagesByQuery,
   getUnreadCount,
@@ -17,7 +18,6 @@ import {
   unreadStorageKey,
   writeLastReadAt,
 } from '@/features/chat/chat-utils'
-import { conversationLabel } from '@/features/chat/useChatConversations'
 import { projectLibraryPath } from '@/features/projects/projectFolders'
 import type { ChatMessage } from '@/types'
 
