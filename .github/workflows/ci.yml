@@ -78,13 +78,10 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
+      # Use lockfile CLI (devDependency) — avoid setup-cli `latest` GitHub API rate limits.
       - run: npm ci
-      - run: supabase start -x edge-runtime,imgproxy,logflare,vector
-      - run: supabase db reset
+      - run: npx supabase start -x edge-runtime,imgproxy,logflare,vector
+      - run: npx supabase db reset
       - run: npm run test:integration
         env:
           CI: true
@@ -114,13 +111,9 @@ jobs:
           node-version: '22'
           cache: npm
 
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
-
       - run: npm ci
-      - run: supabase start -x edge-runtime,imgproxy,logflare,vector
-      - run: supabase db reset
+      - run: npx supabase start -x edge-runtime,imgproxy,logflare,vector
+      - run: npx supabase db reset
 
       - run: npm run build
         env:
