@@ -5,7 +5,11 @@ export function page(element: ReactNode) {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-[40vh] items-center justify-center px-4">
+        <div
+          className="flex min-h-[40vh] items-center justify-center px-4"
+          role="status"
+          aria-live="polite"
+        >
           <p className="text-sm font-semibold text-muted">Loading…</p>
         </div>
       }

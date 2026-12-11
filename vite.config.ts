@@ -59,6 +59,9 @@ export default defineConfig({
           '**/maps-*.js',
           '**/workbox-*.js',
         ],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         maximumFileSizeToCacheInBytes: 1.5 * 1024 * 1024,
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api/, /^\/offline\.html$/],
@@ -71,15 +74,16 @@ export default defineConfig({
             },
           },
           {
-            // Heavy feature chunks: cache after first visit, not on install.
+            // Hashed feature chunks: prefer network so deploys do not keep stale JS.
             urlPattern: ({ url }) =>
               /\/assets\/(wallet|charts|maps)-.*\.js$/.test(url.pathname),
-            handler: 'CacheFirst',
+            handler: 'NetworkFirst',
             options: {
               cacheName: 'heavy-features',
+              networkTimeoutSeconds: 4,
               expiration: {
                 maxEntries: 12,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
+                maxAgeSeconds: 60 * 60 * 24 * 7,
               },
               cacheableResponse: { statuses: [0, 200] },
             },

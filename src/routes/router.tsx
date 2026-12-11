@@ -2,12 +2,17 @@ import { lazy, type ComponentType } from 'react'
 import { Navigate, createBrowserRouter } from 'react-router-dom'
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute'
 import { RoleRedirect } from '@/components/auth/RoleRedirect'
+import { RouteErrorPage } from '@/components/errors/RouteErrorPage'
 import { AdminPortalLayout } from '@/components/layout/AdminPortalLayout'
 import { AgentPortalLayout } from '@/components/layout/AgentPortalLayout'
 import { CommunityLayout } from '@/components/layout/CommunityLayout'
 import { ExecutivePortalLayout } from '@/components/layout/ExecutivePortalLayout'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { SellerPortalLayout } from '@/components/layout/SellerPortalLayout'
+import {
+  isChunkLoadError,
+  reloadOnceForChunkError,
+} from '@/lib/chunkLoadError'
 import { page } from '@/routes/lazyPage'
 import { AuthCallbackPage } from '@/pages/AuthCallback'
 import { LoginPage } from '@/pages/Login'
@@ -21,8 +26,16 @@ function lazyPage<T extends Record<string, ComponentType>>(
   exportName: keyof T & string,
 ) {
   return lazy(async () => {
-    const mod = await loader()
-    return { default: mod[exportName] as ComponentType }
+    try {
+      const mod = await loader()
+      return { default: mod[exportName] as ComponentType }
+    } catch (error) {
+      if (isChunkLoadError(error) && reloadOnceForChunkError()) {
+        // Hold the suspense boundary while the tab reloads onto the new build.
+        return new Promise(() => {})
+      }
+      throw error
+    }
   })
 }
 
@@ -289,12 +302,16 @@ const SellerReceiptsPage = lazyPage(
 )
 
 export const router = createBrowserRouter([
+  {
+    errorElement: <RouteErrorPage />,
+    children: [
   { path: '/', element: <RoleRedirect /> },
   { path: '/login', element: <LoginPage /> },
   { path: '/auth/callback', element: <AuthCallbackPage /> },
   { path: '/set-password', element: <SetPasswordPage /> },
   {
     element: <PublicLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { path: 'projects', element: page(<ProjectBrowsePage />) },
       { path: 'projects/:slug', element: page(<ProjectDetailPage />) },
@@ -304,6 +321,7 @@ export const router = createBrowserRouter([
   {
     path: '/community',
     element: <CommunityLayout />,
+    errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: page(<CommunityBoardPage />) },
       { path: 'schedule', element: page(<CommunitySchedulePage />) },
@@ -314,9 +332,11 @@ export const router = createBrowserRouter([
   {
     path: '/admin',
     element: <ProtectedRoute allowedRoles={['admin']} />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <AdminPortalLayout />,
+        errorElement: <RouteErrorPage />,
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: 'dashboard', element: page(<AdminDashboard />) },
@@ -372,9 +392,11 @@ export const router = createBrowserRouter([
   {
     path: '/executive',
     element: <ProtectedRoute allowedRoles={['executive']} />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <ExecutivePortalLayout />,
+        errorElement: <RouteErrorPage />,
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: 'dashboard', element: page(<ExecutiveDashboard />) },
@@ -412,9 +434,11 @@ export const router = createBrowserRouter([
   {
     path: '/agent',
     element: <ProtectedRoute allowedRoles={['agent']} />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <AgentPortalLayout />,
+        errorElement: <RouteErrorPage />,
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: 'dashboard', element: page(<AgentDashboard />) },
@@ -445,9 +469,11 @@ export const router = createBrowserRouter([
   {
     path: '/seller',
     element: <ProtectedRoute allowedRoles={['seller']} />,
+    errorElement: <RouteErrorPage />,
     children: [
       {
         element: <SellerPortalLayout />,
+        errorElement: <RouteErrorPage />,
         children: [
           { index: true, element: <Navigate to="dashboard" replace /> },
           { path: 'dashboard', element: page(<SellerDashboard />) },
@@ -461,4 +487,6 @@ export const router = createBrowserRouter([
     ],
   },
   { path: '*', element: <NotFoundPage /> },
+    ],
+  },
 ])
