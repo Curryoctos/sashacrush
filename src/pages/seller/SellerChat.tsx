@@ -1,17 +1,51 @@
 import { useEffect, useMemo } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+
 import { Button } from '@/components/ui/Button'
-import { PageBackLink, PageHeader } from '@/components/ui/PageHeader'
+import { BackArrow } from '@/components/ui/BackArrow'
+import { PageHeader } from '@/components/ui/PageHeader'
 import { DealCards, HierarchyNav } from '@/components/hierarchy/Hierarchy'
 import { ChatWindow } from '@/features/chat/components/ChatWindow'
+import { UnreadBadge } from '@/features/chat/components/UnreadBadge'
+import { getUnreadCount, isSharedThreadMessage } from '@/features/chat/chat-utils'
 import { useSellerLands } from '@/features/seller/useSellerLands'
+import { useAuth } from '@/hooks/useAuth'
 import { useLandHierarchyNav } from '@/hooks/useLandHierarchyNav'
+import { supabase } from '@/lib/supabase'
+import type { ChatMessage } from '@/types'
 
 export function SellerChatPage() {
+  const { user } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const { lands, isLoading, error } = useSellerLands()
-  const { selectedLand, setNavigation } = useLandHierarchyNav(lands)
+  const { selectedLand, selectedLandId, setNavigation } = useLandHierarchyNav(lands)
+
+  const unreadQuery = useQuery({
+    queryKey: ['seller-chat-unread', selectedLandId],
+    enabled: Boolean(selectedLandId),
+    queryFn: async (): Promise<ChatMessage[]> => {
+      const { data, error: queryError } = await supabase
+        .from('chat_messages')
+        .select(
+          'id, channel, land_id, sender_id, body, created_at, conversation_id, peer_id',
+        )
+        .eq('channel', 'seller_channel')
+        .eq('land_id', selectedLandId!)
+        .order('created_at', { ascending: true })
+        .limit(100)
+      if (queryError) return []
+      return ((data ?? []) as ChatMessage[]).filter(isSharedThreadMessage)
+    },
+    refetchInterval: 10_000,
+  })
+
+  const unreadCount = getUnreadCount(
+    'seller_channel',
+    selectedLandId,
+    unreadQuery.data ?? [],
+    user?.id,
+  )
 
   // Keep single-deal sellers able to deep-open via ?land=
   useEffect(() => {
@@ -39,15 +73,13 @@ export function SellerChatPage() {
   )
 
   return (
-    <div className="ui-page max-w-4xl">
-      <div>
-        <PageBackLink to="/seller/dashboard" label="Seller Dashboard" />
-        <PageHeader
-          className="mt-3"
-          title="Messages"
-          description="Select a deal to open the conversation."
-        />
-      </div>
+    <div className="ui-page">
+      <PageHeader
+        backTo="/seller/dashboard"
+        backLabel="Dashboard"
+        title="Messages"
+        description="Message the SashaCrush team — text, voice notes, gallery photos, or documents."
+      />
 
       {isLoading && <p className="text-sm text-muted">Loading deals…</p>}
 
@@ -72,21 +104,35 @@ export function SellerChatPage() {
           {lands.length > 1 && (
             <HierarchyNav
               crumbs={[
-                { label: 'All deals', onClick: () => setNavigation(null, null) },
+                {
+                  label: 'All deals',
+                  onClick: () => setNavigation(null, null),
+                },
                 { label: selectedLand.title },
               ]}
             />
           )}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="ui-section-title">{selectedLand.title}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="ui-section-title">{selectedLand.title}</h2>
+              <UnreadBadge count={unreadCount} />
+            </div>
             {lands.length > 1 && (
-              <Button variant="secondary" size="sm" onClick={() => setNavigation(null, null)}>
-                <ArrowLeft className="h-4 w-4" />
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setNavigation(null, null)}
+              >
+                <BackArrow />
                 All deals
               </Button>
             )}
           </div>
-          <ChatWindow landId={selectedLand.id} channel="seller_channel" />
+          <ChatWindow
+            landId={selectedLand.id}
+            channel="seller_channel"
+            contextLabel={selectedLand.title}
+          />
         </div>
       )}
     </div>

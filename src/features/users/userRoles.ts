@@ -1,7 +1,22 @@
 import type { UserRole } from '@/types'
 import { ROLE_LABELS } from '@/types'
 
-export const USER_ROLE_ORDER: UserRole[] = ['admin', 'executive', 'agent', 'seller']
+/** Shown in Users list/board (includes community for deactivate / promote). */
+export const USER_ROLE_ORDER: UserRole[] = [
+  'admin',
+  'executive',
+  'agent',
+  'seller',
+  'community',
+]
+
+/** Roles an admin can create from the Users drawer (community self-registers). */
+export const CREATE_USER_ROLES: UserRole[] = [
+  'admin',
+  'executive',
+  'agent',
+  'seller',
+]
 
 export const USER_ROLE_LABELS = ROLE_LABELS
 
@@ -23,6 +38,13 @@ export function evaluateRoleChange(
     return {
       kind: 'blocked',
       reason: 'You cannot change your own role.',
+    }
+  }
+
+  if (to === 'community') {
+    return {
+      kind: 'blocked',
+      reason: 'Community members register themselves — you cannot assign that role here.',
     }
   }
 

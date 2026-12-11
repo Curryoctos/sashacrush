@@ -4,24 +4,15 @@ This guide explains how to connect database events to Edge Functions that send e
 
 ## Prerequisites
 
-1. Deploy Edge Functions:
+1. Deploy Edge Functions (prefer the script — it stays complete):
    ```bash
-   supabase functions deploy notify-receipt-created
-   supabase functions deploy notify-document-sent
-   supabase functions deploy notify-document-signed
-   supabase functions deploy notify-seller-assigned
-   supabase functions deploy notify-seller-message
-   supabase functions deploy notify-admin-message
-   supabase functions deploy notify-payment-confirmed
-   supabase functions deploy request-seller-magic-link
-   supabase functions deploy admin-manage-users
-   supabase functions deploy confirm-payment
-   supabase functions deploy initiate-gateway-payment
-   supabase functions deploy stripe-webhook
-   supabase functions deploy flutterwave-webhook
+   ./scripts/deploy-functions.sh
    ```
 
-   Or use `./scripts/deploy-functions.sh`.
+   Includes money paths (`confirm-payment`, `initiate-gateway-payment`,
+   `verify-crypto-deposit`, `confirm-crypto-contribution`, Stripe/Flutterwave
+   webhooks), auth (`sign-in-with-pin`, `request-seller-magic-link`,
+   `admin-manage-users`, `register-community-member`), and notify helpers.
 
 2. Set Edge Function secrets (Dashboard → Project Settings → Edge Functions → Secrets, or CLI):
    ```bash
@@ -32,6 +23,9 @@ This guide explains how to connect database events to Edge Functions that send e
    supabase secrets set STRIPE_WEBHOOK_SECRET=whsec_...
    supabase secrets set FLUTTERWAVE_SECRET_KEY=FLWSECK_TEST-...
    supabase secrets set FLUTTERWAVE_WEBHOOK_HASH=your_secret_hash
+   supabase secrets set CRYPTO_TREASURY_ADDRESS=0xYourChecksummedTreasury
+   # optional: supabase secrets set ETH_RPC_URL=https://...
+   # optional: supabase secrets set STAFF_MFA_REQUIRED=true
    ```
 
    **Local development:** copy `supabase/functions/.env.example` → `supabase/functions/.env`, fill `STRIPE_SECRET_KEY` / `FLUTTERWAVE_SECRET_KEY`, then restart:
@@ -51,7 +45,7 @@ This guide explains how to connect database events to Edge Functions that send e
 
 4. **Webhook authentication:** DB webhook functions (`notify-receipt-created`, `notify-payment-confirmed`) require `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`. When configuring webhooks in the Supabase Dashboard, use the **service role** key or the built-in Edge Function trigger (recommended).
 
-5. **Client-invoked functions:** `notify-document-sent`, `notify-seller-assigned`, and `notify-admin-message` require admin/agent JWT. `notify-document-signed` and `notify-seller-message` require an authenticated user JWT (seller for message alerts). `admin-manage-users` requires an **admin** JWT (create / update / deactivate / send access). `request-seller-magic-link` is public (no JWT) but rate-limited and only sends links for active provisioned seller emails.
+5. **Client-invoked functions:** `notify-document-sent`, `notify-seller-assigned`, and `notify-admin-message` require admin/agent JWT. `notify-document-signed` and `notify-seller-message` require an authenticated user JWT (seller for message alerts). `admin-manage-users` requires an **admin** JWT (create / update / deactivate / send access). `request-seller-magic-link`, `register-community-member`, and `initiate-project-contribution` are public (`verify_jwt = false`) but rate-limited inside the function. Stripe confirms card contributions via `stripe-webhook` metadata `contribution_id`.
 
 6. **Idempotency:** Webhook and several invoke functions record events in `notification_events` to prevent duplicate emails on retries.
 
@@ -237,23 +231,74 @@ https://<project-ref>.supabase.co/functions/v1/notify-admin-message
 
 ## Payment gateways — Stripe & Flutterwave
 
-### Confirm payment (staff)
+### Confirm payment (admin)
 
-**Not a DB webhook.** Admin/agent confirms a payment and issues the receipt PDF server-side.
+**Not a DB webhook.** Admin confirms an **offline** payout (manual) and issues the receipt PDF server-side.
+
+- Requires **admin** JWT (agents cannot invoke this function).
+- Flutterwave and Stripe payments **cannot** be staff-confirmed — they confirm only via provider webhook after verified success.
+- Crypto Convert deposits capital via `verify-crypto-deposit` (not seller receipts). Legacy crypto seller payouts need an on-chain-verified `transactions_crypto` row with `purpose=seller_payout`.
 
 ```
 POST /functions/v1/confirm-payment
 { "paymentId": "uuid" }
 ```
 
-### Initiate gateway checkout (staff)
+### Verify crypto treasury deposit (admin)
+
+```
+POST /functions/v1/verify-crypto-deposit
+{
+  "txHash": "0x…",
+  "asset": "ETH" | "USDT" | "BTC" | "WBTC",
+  "expectedCryptoAmount": 0.01,
+  "projectId": "uuid",
+  "note": "optional",
+  "walletAddress": "0x…"
+}
+```
+
+Requires **admin** JWT + secrets `CRYPTO_TREASURY_ADDRESS` (and optional `ETH_RPC_URL`). Verifies recipient/asset/amount/confirmations, then credits company capital. Idempotent on `tx_hash` (recovery path).
+
+### Confirm crypto public contribution (admin)
+
+```
+POST /functions/v1/confirm-crypto-contribution
+{ "contributionId": "uuid", "asset": "USDT" }
+```
+
+On-chain verifies the contribution’s `crypto_tx_hash` against the treasury before raising `funding_raised_usd`.
+
+### Initiate gateway payout (admin)
 
 ```
 POST /functions/v1/initiate-gateway-payment
 { "paymentId": "uuid" }
 ```
 
-Creates a Stripe Checkout session or Flutterwave payment link for a pending `stripe` / `flutterwave` payment and returns `{ checkoutUrl }`.
+Creates a **Flutterwave Transfer** (company → seller MoMo) for a pending `flutterwave`
+payment and returns `{ reference, transferId, status, mode: "payout" }`.
+No hosted checkout URL — funds leave the Flutterwave balance.
+
+Requires **admin** JWT.
+
+Idempotency:
+- Reserves a deterministic `flutterwave_tx_ref` (`sc-payout-{paymentId}`) **before** calling Flutterwave
+- Retries reuse the same reference (looks up existing transfer; never creates a second payout)
+
+Seller Stripe Checkout collect-in is retired (seller payouts use Flutterwave).
+
+### Initiate investment Checkout (agent)
+
+```
+POST /functions/v1/initiate-investment-checkout
+{ "amountUsd": 1000, "notes": "optional" }
+```
+
+Creates a pending `investments` row (`method=stripe`) and a Stripe Checkout Session to **fund company capital**.
+Returns `{ checkoutUrl, investmentId, reference, sessionId }`.
+
+Requires: agent JWT, `STRIPE_SECRET_KEY`, `APP_URL`.
 
 ### Stripe webhook
 
@@ -261,9 +306,10 @@ Creates a Stripe Checkout session or Flutterwave payment link for a pending `str
 POST /functions/v1/stripe-webhook
 ```
 
+- **Investments:** `metadata.investment_id` → confirm capital contribution (no seller receipt). Paid events win over a premature agent cancel.
+- **Legacy payments:** `metadata.payment_id` → confirm payment + receipt
+- Releases the webhook claim on processing errors so Stripe can safely retry
 - `verify_jwt = false` (authenticated via `Stripe-Signature` + `STRIPE_WEBHOOK_SECRET`)
-- Handles `checkout.session.completed` and `payment_intent.succeeded`
-- Confirms payment + issues receipt (same path as `confirm-payment`)
 
 Local forward:
 
@@ -278,8 +324,11 @@ POST /functions/v1/flutterwave-webhook
 ```
 
 - `verify_jwt = false` (authenticated via `verif-hash` + `FLUTTERWAVE_WEBHOOK_HASH`)
-- On successful charge, confirms payment + issues receipt
-
+- Verifies via `GET /v3/transfers/:id` (authoritative status)
+- **SUCCESSFUL** → confirm payment + issue seller receipt
+- **FAILED** / cancelled → mark payment `status=failed` (frees available-to-pay-out)
+- Releases the webhook claim on processing errors so Flutterwave can safely retry
+- Ensure the Flutterwave dashboard webhook includes transfer events (success and failure)
 ---
 
 ## Dashboard setup steps

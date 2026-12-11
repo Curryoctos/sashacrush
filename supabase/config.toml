@@ -163,6 +163,14 @@ site_url = "http://localhost:5173"
 additional_redirect_urls = [
   "http://localhost:5173/seller/dashboard",
   "http://127.0.0.1:5173/seller/dashboard",
+  "http://localhost:5173/auth/callback",
+  "http://127.0.0.1:5173/auth/callback",
+  "http://localhost:5173/set-password",
+  "http://127.0.0.1:5173/set-password",
+  "https://www.sasha-union.com/auth/callback",
+  "https://sasha-union.com/auth/callback",
+  "https://www.sasha-union.com/set-password",
+  "https://sasha-union.com/set-password",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
@@ -176,13 +184,15 @@ enable_refresh_token_rotation = true
 # Requires enable_refresh_token_rotation = true.
 refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
-enable_signup = true
+# Portal accounts are created only via edge functions (admin-manage-users /
+# register-community-member). Keep Auth public signup off.
+enable_signup = false
 # Allow/disallow anonymous sign-ins to your project.
 enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-minimum_password_length = 6
+minimum_password_length = 8
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
 password_requirements = ""
@@ -425,4 +435,16 @@ verify_jwt = false
 
 # Seller magic link is requested before auth; rate-limited inside the function.
 [functions.request-seller-magic-link]
+verify_jwt = false
+
+# Agent PIN sign-in is pre-auth; rate-limited inside the function.
+[functions.sign-in-with-pin]
+verify_jwt = false
+
+# Community self-registration is pre-auth; rate-limited inside the function.
+[functions.register-community-member]
+verify_jwt = false
+
+# Public project contributions (guest or signed-in); rate-limited inside the function.
+[functions.initiate-project-contribution]
 verify_jwt = false

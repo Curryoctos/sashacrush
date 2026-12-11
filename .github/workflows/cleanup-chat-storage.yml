@@ -1,0 +1,25 @@
+# Weekly chat attachment retention purge (matches docs/DEPLOY.md).
+name: cleanup-chat-storage
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  workflow_dispatch:
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call cleanup-chat-storage
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SERVICE_ROLE: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SERVICE_ROLE" ]; then
+            echo "Missing VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY secrets — skipping."
+            exit 0
+          fi
+          curl -fsS -X POST "${SUPABASE_URL%/}/functions/v1/cleanup-chat-storage" \
+            -H "Authorization: Bearer ${SERVICE_ROLE}" \
+            -H "Content-Type: application/json" \
+            -d '{"retentionDays":90}'
