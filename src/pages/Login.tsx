@@ -62,7 +62,7 @@ export function LoginPage() {
         message.includes('NetworkError')
       ) {
         setError(
-          'Cannot reach Supabase. Run `npx supabase start` and confirm .env.local is set.',
+          'Cannot reach the server. Check your connection and try again.',
         )
       } else {
         setError(message)

@@ -128,7 +128,7 @@ export function AdminWalletPage() {
             description={
               treasuryConfigured
                 ? 'Desktop: MetaMask. Mobile: WalletConnect. Connection is one click; balances are read-only via ethers.js.'
-                : 'You can still connect to inspect balances. Convert to capital stays unavailable until the treasury wallet is configured.'
+                : 'You can still connect to inspect balances. Convert to capital is not available on this environment.'
             }
           />
           <div className="flex flex-wrap gap-2">

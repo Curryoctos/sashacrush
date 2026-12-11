@@ -59,9 +59,9 @@ export function AdminFinanceHubPage() {
     },
     {
       id: 'wallet',
-      title: 'Crypto pay (optional)',
+      title: 'Crypto capital (optional)',
       description:
-        'Convert crypto from a connected wallet into a deal payment — only if treasury is configured.',
+        'Deposit crypto to company capital from a connected wallet, then pay sellers via MoMo or wire.',
       icon: <Wallet className="h-5 w-5" />,
       onSelect: () => navigate('/admin/wallet'),
     },

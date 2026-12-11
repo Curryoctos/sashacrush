@@ -115,9 +115,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
         return
       }
       if (!treasuryAddress) {
-        setSubmitError(
-          'Crypto contributions are unavailable until the company treasury wallet is configured.',
-        )
+        setSubmitError('Crypto contributions are not available on this site.')
         return
       }
     }
@@ -362,7 +360,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                     'Crypto',
                     treasuryAddress
                       ? 'Send to treasury, then paste tx hash'
-                      : 'Unavailable — treasury not configured',
+                      : 'Not available on this site',
                   ],
                 ] as const
               ).map(([id, title, subtitle]) => (
@@ -438,10 +436,7 @@ export function ContributeModal({ open, project, onClose }: ContributeModalProps
                       </p>
                     </>
                   ) : (
-                    <p>
-                      Crypto is unavailable until the company treasury wallet is
-                      configured for this site.
-                    </p>
+                    <p>Crypto contributions are not available on this site.</p>
                   )}
                 </div>
               ) : null}
